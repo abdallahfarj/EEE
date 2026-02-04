@@ -1,0 +1,3346 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>نظام صيانة المطار - نظام متكامل</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&family=Orbitron:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --primary-dark: #0a1f44;
+  --primary-blue: #06b6d4;
+  --primary-cyan: #14b8a6;
+  --accent-purple: #667eea;
+  --accent-pink: #f093fb;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body, html {
+  width: 100%;
+  height: 100%;
+  font-family: 'Cairo', 'Orbitron', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0a0e27;
+  color: #fff;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Animated Background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%);
+  background-size: 400% 400%;
+  animation: gradientShift 20s ease infinite;
+  opacity: 0.4;
+  z-index: 0;
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Particle Canvas */
+#particleCanvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.6;
+}
+
+/* RTL/LTR Support */
+[dir="rtl"] { direction: rtl; text-align: right; }
+[dir="ltr"] { direction: ltr; text-align: left; }
+[dir="rtl"] .en-only { display: none !important; }
+[dir="ltr"] .ar-only { display: none !important; }
+
+/* Language Toggle */
+.lang-toggle {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 10001;
+  background: rgba(6, 182, 212, 0.15);
+  backdrop-filter: blur(20px);
+  color: #fff;
+  border: 2px solid rgba(6, 182, 212, 0.3);
+  padding: 12px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 20px;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.4s;
+  box-shadow: 0 8px 32px rgba(6, 182, 212, 0.2);
+}
+
+.lang-toggle:hover {
+  transform: scale(1.15) rotate(180deg);
+  background: rgba(6, 182, 212, 0.25);
+  box-shadow: 0 12px 40px rgba(6, 182, 212, 0.5);
+}
+
+/* Login Page */
+#loginPage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #0a1f44 0%, #1a3a5c 50%, #0a1f44 100%);
+  z-index: 1000;
+  padding: 20px;
+}
+
+.login-container {
+  position: relative;
+  z-index: 10;
+  text-align: center;
+  animation: fadeInUp 0.8s ease;
+  width: 100%;
+  max-width: 450px;
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(40px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.airport-logo {
+  width: 140px;
+  height: 140px;
+  margin: 0 auto 35px;
+  position: relative;
+  animation: logoFloat 4s ease-in-out infinite;
+}
+
+@keyframes logoFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-15px); }
+}
+
+.logo-circle {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #06b6d4, #14b8a6, #667eea);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 70px;
+  box-shadow: 0 0 60px rgba(6, 182, 212, 0.8), 0 0 100px rgba(6, 182, 212, 0.6);
+  animation: haloGlow 4s ease-in-out infinite;
+}
+
+@keyframes haloGlow {
+  0%, 100% { box-shadow: 0 0 60px rgba(6, 182, 212, 0.8), 0 0 100px rgba(6, 182, 212, 0.6); }
+  50% { box-shadow: 0 0 80px rgba(6, 182, 212, 1), 0 0 130px rgba(6, 182, 212, 0.8); }
+}
+
+.airport-name {
+  font-size: 32px;
+  font-weight: 900;
+  color: #fff;
+  margin-bottom: 10px;
+  letter-spacing: 2px;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+  text-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+}
+
+.airport-subtitle {
+  font-size: 14px;
+  color: #7dd3fc;
+  margin-bottom: 45px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.login-card {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(30px);
+  border-radius: 28px;
+  padding: 40px 35px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.login-title {
+  font-size: 26px;
+  color: #fff;
+  margin-bottom: 30px;
+  font-weight: 700;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+.input-group {
+  position: relative;
+  margin-bottom: 25px;
+}
+
+.input-icon {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 22px;
+  color: #06b6d4;
+  z-index: 2;
+}
+
+[dir="ltr"] .input-icon {
+  left: 22px;
+  right: auto;
+}
+
+#loginPage input {
+  width: 100%;
+  padding: 18px 60px 18px 22px;
+  border-radius: 16px;
+  border: 2px solid rgba(6, 182, 212, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 16px;
+  transition: all 0.4s;
+  box-sizing: border-box;
+}
+
+[dir="ltr"] #loginPage input {
+  padding: 18px 22px 18px 60px;
+}
+
+#loginPage input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+#loginPage input:focus {
+  border-color: #06b6d4;
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.15);
+  outline: none;
+}
+
+#loginPage button {
+  width: 100%;
+  padding: 18px 22px;
+  border-radius: 16px;
+  border: none;
+  background: linear-gradient(135deg, #06b6d4, #667eea);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.4s;
+  box-shadow: 0 8px 20px rgba(6, 182, 212, 0.4);
+  margin-top: 15px;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+#loginPage button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(6, 182, 212, 0.5);
+}
+
+#loginError {
+  color: #ff6b6b;
+  margin-top: 20px;
+  font-size: 14px;
+  background: rgba(255, 107, 107, 0.15);
+  padding: 12px;
+  border-radius: 12px;
+  display: none;
+}
+
+#loginError:not(:empty) {
+  display: block;
+  animation: shake 0.6s;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-12px); }
+  50% { transform: translateX(12px); }
+  75% { transform: translateX(-8px); }
+}
+
+/* Welcome Page */
+#welcomePage {
+  position: fixed;
+  inset: 0;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #0a1f44 0%, #1a3a5c 50%, #0a1f44 100%);
+  z-index: 1000;
+}
+
+.welcome-content {
+  text-align: center;
+  animation: welcomeZoom 0.8s ease;
+}
+
+@keyframes welcomeZoom {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.welcome-logo-circle {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #06b6d4, #667eea, #14b8a6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 90px;
+  margin: 0 auto 45px;
+  box-shadow: 0 0 80px rgba(6, 182, 212, 1);
+  animation: welcomePulse 2s ease-in-out infinite;
+}
+
+@keyframes welcomePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+#welcomePage h1 {
+  font-size: 56px;
+  color: #fff;
+  margin: 0 0 20px 0;
+  font-weight: 900;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+#welcomePage h2 {
+  font-size: 22px;
+  color: #7dd3fc;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: 4px;
+}
+
+.loading-dots {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 45px;
+}
+
+.dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #06b6d4, #667eea);
+  animation: dotBounce 1.6s ease-in-out infinite;
+  box-shadow: 0 0 15px rgba(6, 182, 212, 0.8);
+}
+
+.dot:nth-child(1) { animation-delay: 0s; }
+.dot:nth-child(2) { animation-delay: 0.2s; }
+.dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: scale(0.8) translateY(0); opacity: 0.6; }
+  40% { transform: scale(1.3) translateY(-15px); opacity: 1; }
+}
+
+/* Header */
+header {
+  display: none;
+  padding: 35px 30px 40px;
+  background: rgba(10, 31, 68, 0.65);
+  backdrop-filter: blur(40px);
+  color: #fff;
+  border-radius: 0 0 30px 30px;
+  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-top: none;
+  position: relative;
+  z-index: 2;
+}
+
+.airport-title {
+  font-size: 42px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-align: center;
+  margin-bottom: 8px;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+  color: #67e8f9;
+}
+
+.airport-sub {
+  font-size: 18px;
+  letter-spacing: 5px;
+  color: #7dd3fc;
+  text-align: center;
+  margin-top: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.info-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px);
+  padding: 18px 24px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  margin-top: 25px;
+}
+
+.info-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: #e6faff;
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  transition: all 0.4s;
+}
+
+.info-item:hover {
+  background: rgba(6, 182, 212, 0.25);
+  transform: translateY(-3px);
+}
+
+.badge {
+  padding: 10px 20px;
+  border-radius: 30px;
+  background: rgba(20, 184, 166, 0.85);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 0 4px 15px rgba(20, 184, 166, 0.5);
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+.stats-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.stat-card {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px);
+  padding: 20px 24px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.4s;
+  text-align: center;
+  cursor: pointer;
+}
+
+.stat-card:hover {
+  background: rgba(6, 182, 212, 0.15);
+  transform: translateY(-5px);
+  box-shadow: 0 8px 24px rgba(6, 182, 212, 0.4);
+}
+
+.stat-number {
+  font-size: 32px;
+  font-weight: 900;
+  color: #67e8f9;
+  display: block;
+  margin-bottom: 8px;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #e0f2fe;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+}
+
+/* Main Content */
+main {
+  display: none;
+  padding: 35px;
+  position: relative;
+  z-index: 2;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 28px;
+  padding: 35px;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(30px);
+  border-radius: 24px;
+  padding: 35px 24px;
+  cursor: pointer;
+  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.2);
+  transition: all 0.5s;
+  text-align: center;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  position: relative;
+  overflow: hidden;
+}
+
+.card:hover {
+  transform: translateY(-15px) scale(1.05);
+  box-shadow: 0 20px 60px rgba(6, 182, 212, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(6, 182, 212, 0.5);
+}
+
+.card-icon {
+  font-size: 56px;
+  display: block;
+  margin-bottom: 18px;
+  transition: all 0.5s;
+}
+
+.card:hover .card-icon {
+  transform: scale(1.3) rotateY(360deg);
+}
+
+.card-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+.card:hover .card-title {
+  color: #06b6d4;
+  transform: scale(1.08);
+}
+
+.card-description {
+  font-size: 14px;
+  color: #94a3b8;
+  margin-top: 10px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: all 0.4s;
+}
+
+.card:hover .card-description {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Overlay */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(15px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  animation: fadeIn 0.3s ease;
+}
+
+.overlay.active {
+  display: flex;
+}
+
+.box {
+  background: rgba(10, 31, 68, 0.85);
+  backdrop-filter: blur(40px);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 28px;
+  width: 95%;
+  max-width: 1250px;
+  max-height: 90%;
+  overflow: auto;
+  padding: 35px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  position: relative;
+}
+
+/* Form Elements */
+button, input, select, textarea {
+  padding: 14px;
+  margin: 8px 0;
+  width: 100%;
+  border-radius: 14px;
+  border: 2px solid rgba(6, 182, 212, 0.3);
+  font-family: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(15px);
+  color: #fff;
+  transition: all 0.3s;
+}
+
+button {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.8), rgba(102, 126, 234, 0.8));
+  cursor: pointer;
+  font-weight: 700;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 15px rgba(6, 182, 212, 0.3);
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+button:hover {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.95), rgba(102, 126, 234, 0.95));
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(6, 182, 212, 0.5);
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: rgba(6, 182, 212, 0.8);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(15px);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+th, td {
+  padding: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: center;
+  color: #fff;
+}
+
+th {
+  background: rgba(6, 182, 212, 0.2);
+  font-weight: 700;
+  color: #67e8f9;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+
+tr:hover {
+  background: rgba(6, 182, 212, 0.08);
+}
+
+/* D3 Charts */
+#dashboardCharts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 25px;
+  margin: 25px 0;
+}
+
+.chart-container {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+  border-radius: 18px;
+  padding: 25px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.chart-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #67e8f9;
+  margin-bottom: 20px;
+  text-align: center;
+  font-family: 'Orbitron', 'Cairo', sans-serif;
+}
+
+.chart-container svg {
+  overflow: visible;
+}
+
+.chart-container .axis text {
+  fill: #e0f2fe;
+  font-size: 12px;
+  font-family: 'Cairo', sans-serif;
+}
+
+.chart-container .axis line,
+.chart-container .axis path {
+  stroke: rgba(255, 255, 255, 0.2);
+}
+
+.tooltip {
+  position: absolute;
+  background: rgba(10, 31, 68, 0.95);
+  backdrop-filter: blur(10px);
+  border: 2px solid rgba(6, 182, 212, 0.5);
+  border-radius: 8px;
+  padding: 10px 15px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  z-index: 10000;
+}
+
+.tooltip.show {
+  opacity: 1;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 18px;
+    padding: 18px;
+  }
+  
+  .airport-title {
+    font-size: 28px;
+  }
+  
+  #dashboardCharts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, #06b6d4, #667eea);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(135deg, #0891b2, #5a67d8);
+}
+</style>
+</head>
+<body>
+<!-- Language Toggle Button - Small Icon Only -->
+<button class="lang-toggle" onclick="toggleLanguage()" id="langBtn" title="تبديل اللغة / Toggle Language">
+  🌐
+</button>
+
+<div id="loginPage">
+  <div class="login-container">
+    <!-- Airport Logo with Halo -->
+    <div class="airport-logo">
+      <div class="logo-circle">✈️</div>
+    </div>
+    
+    <!-- Airport Name -->
+    <div class="airport-name">
+      <span class="ar-only">مطار الملك الحسين الدولي</span>
+      <span class="en-only">King Hussein International Airport</span>
+    </div>
+    <div class="airport-subtitle">
+      <span class="ar-only">نظام الصيانة الكهروميكانيكية</span>
+      <span class="en-only">Electromechanical Maintenance System</span>
+    </div>
+    
+    <!-- Login Card -->
+    <div class="login-card">
+      <div class="login-title">
+        <span class="ar-only">مرحباً بعودتك</span>
+        <span class="en-only">Welcome Back</span>
+      </div>
+      
+      <div class="input-group">
+        <span class="input-icon">👤</span>
+        <input id="username" placeholder="اسم المستخدم" autocomplete="username">
+      </div>
+      
+      <div class="input-group">
+        <span class="input-icon">🔒</span>
+        <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+      </div>
+      
+      <button id="loginBtn">
+        <span class="ar-only">تسجيل الدخول</span>
+        <span class="en-only">Sign In</span>
+      </button>
+      
+      <div id="loginError"></div>
+    </div>
+  </div>
+</div>
+
+<div id="welcomePage">
+  <div class="welcome-content">
+    <!-- Welcome Logo -->
+    <div class="welcome-logo">
+      <div class="welcome-logo-circle">✈️</div>
+    </div>
+    
+    <!-- Welcome Text -->
+    <h1>
+      <span class="ar-only">مرحباً!</span>
+      <span class="en-only">Welcome!</span>
+    </h1>
+    <h2>
+      <span class="ar-only">مطار الملك الحسين الدولي</span>
+      <span class="en-only">King Hussein International Airport</span>
+    </h2>
+    <div class="welcome-subtitle">
+      <span class="ar-only">قسم الصيانة الكهروميكانيكية</span>
+      <span class="en-only">Electromechanical Maintenance Division</span>
+    </div>
+    
+    <!-- Loading Dots -->
+    <div class="loading-dots">
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+    </div>
+  </div>
+</div>
+<header id="header">
+  <div class="airport-pro">
+    <div class="plane">✈</div>
+    <div class="airport-title">
+      <span class="ar-only">مطار الملك الحسين الدولي</span>
+      <span class="en-only">King Hussein International Airport</span>
+    </div>
+    <div class="airport-sub">
+      <span class="ar-only">نظام الصيانة الكهروميكانيكية</span>
+      <span class="en-only">Electromechanical Maintenance System</span>
+    </div>
+    <div class="system-badge">
+      <span class="ar-only">⚡ منصة صيانة متقدمة نسخة 2.0</span>
+      <span class="en-only">⚡ Advanced Maintenance Platform v2.0</span>
+    </div>
+  </div>
+  <div class="info-bar">
+    <div class="info-item">🕒 <span id="dt"></span></div>
+    <div class="info-item">
+      📊 <span class="ar-only">الحالة:</span><span class="en-only">Status:</span> 
+      <span class="badge" id="paramValue">
+        <span class="ar-only">تشغيلي</span>
+        <span class="en-only">Operational</span>
+      </span>
+    </div>
+    <div class="info-item">🌡 <span id="tempValue">24 °C</span></div>
+    <div class="info-item">💧 <span id="humidityValue">48 %</span></div>
+    <div class="info-item">🌬 <span id="wind">12 km/h</span></div>
+    <div class="info-item">🧭 <span id="dir">NE</span></div>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-card">
+      <span class="stat-number" id="totalAssets">65</span>
+      <span class="stat-label">
+        <span class="ar-only">إجمالي الأصول</span>
+        <span class="en-only">Total Assets</span>
+      </span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number" id="runningAssets">58</span>
+      <span class="stat-label">
+        <span class="ar-only">يعمل</span>
+        <span class="en-only">Running</span>
+      </span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number" id="pendingMaint">7</span>
+      <span class="stat-label">
+        <span class="ar-only">صيانة معلقة</span>
+        <span class="en-only">Pending Maintenance</span>
+      </span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number">100%</span>
+      <span class="stat-label">
+        <span class="ar-only">وقت التشغيل</span>
+        <span class="en-only">System Uptime</span>
+      </span>
+    </div>
+  </div>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="grid">
+    <div class="card" onclick="openDashboard()">
+      <span class="card-icon">📊</span>
+      <div class="card-title">
+        <span class="ar-only">لوحة التحكم</span>
+        <span class="en-only">Dashboard</span>
+      </div>
+      <div class="card-description">
+        <span class="ar-only">نظرة عامة وإحصائيات النظام</span>
+        <span class="en-only">System overview & statistics</span>
+      </div>
+    </div>
+    <div class="card" onclick="openAssets()">
+      <span class="card-icon">⚙️</span>
+      <div class="card-title">
+        <span class="ar-only">الأصول</span>
+        <span class="en-only">Assets</span>
+      </div>
+      <div class="card-description">
+        <span class="ar-only">إدارة المعدات والمخزون</span>
+        <span class="en-only">Manage equipment & inventory</span>
+      </div>
+    </div>
+    <div class="card" onclick="openMaintenance()">
+      <span class="card-icon">🛠️</span>
+      <div class="card-title">
+        <span class="ar-only">الصيانة</span>
+        <span class="en-only">Maintenance</span>
+      </div>
+      <div class="card-description">
+        <span class="ar-only">الصيانة الوقائية والتصحيحية</span>
+        <span class="en-only">Preventive & corrective maintenance</span>
+      </div>
+    </div>
+    <div class="card" onclick="openInspections()">
+      <span class="card-icon">🔍</span>
+      <div class="card-title">
+        <span class="ar-only">التفتيش</span>
+        <span class="en-only">Inspections</span>
+      </div>
+      <div class="card-description">
+        <span class="ar-only">فحوصات الجودة والسلامة</span>
+        <span class="en-only">Quality & safety inspections</span>
+      </div>
+    </div>
+    <div class="card" onclick="openReports()">
+      <span class="card-icon">📄</span>
+      <div class="card-title">
+        <span class="ar-only">التقارير</span>
+        <span class="en-only">Reports</span>
+      </div>
+      <div class="card-description">
+        <span class="ar-only">إنشاء تقارير النظام</span>
+        <span class="en-only">Generate system reports</span>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="box">
+    <button onclick="closeOverlay()">✖ Close</button>
+    <div id="content"></div>
+  </div>
+</div>
+
+<!-- Floating Calculator -->
+<button class="calc-btn" onclick="toggleCalculator()" title="Calculator">🔢</button>
+<div class="calculator" id="calculator">
+  <div class="calc-header" id="calcHeader">
+    <span>Calculator</span>
+    <button class="calc-close" onclick="toggleCalculator()">✖</button>
+  </div>
+  <div class="calc-display" id="calcDisplay">0</div>
+  <div class="calc-buttons">
+    <button class="calc-btn-key clear" onclick="clearCalc()">C</button>
+    <button class="calc-btn-key operator" onclick="calcInput('/')">÷</button>
+    <button class="calc-btn-key operator" onclick="calcInput('*')">×</button>
+    <button class="calc-btn-key operator" onclick="deleteCalc()">⌫</button>
+    
+    <button class="calc-btn-key" onclick="calcInput('7')">7</button>
+    <button class="calc-btn-key" onclick="calcInput('8')">8</button>
+    <button class="calc-btn-key" onclick="calcInput('9')">9</button>
+    <button class="calc-btn-key operator" onclick="calcInput('-')">-</button>
+    
+    <button class="calc-btn-key" onclick="calcInput('4')">4</button>
+    <button class="calc-btn-key" onclick="calcInput('5')">5</button>
+    <button class="calc-btn-key" onclick="calcInput('6')">6</button>
+    <button class="calc-btn-key operator" onclick="calcInput('+')">+</button>
+    
+    <button class="calc-btn-key" onclick="calcInput('1')">1</button>
+    <button class="calc-btn-key" onclick="calcInput('2')">2</button>
+    <button class="calc-btn-key" onclick="calcInput('3')">3</button>
+    <button class="calc-btn-key operator" onclick="calcInput('%')">%</button>
+    
+    <button class="calc-btn-key" onclick="calcInput('0')">0</button>
+    <button class="calc-btn-key" onclick="calcInput('.')">.</button>
+    <button class="calc-btn-key equals" onclick="calculateResult()">=</button>
+  </div>
+</div>
+
+<script>
+/* ========== LANGUAGE TOGGLE ========== */
+let currentLang = 'ar';
+
+function toggleLanguage() {
+  currentLang = currentLang === 'ar' ? 'en' : 'ar';
+  const html = document.documentElement;
+  const langBtn = document.getElementById('langBtn');
+  
+  if(currentLang === 'ar') {
+    html.setAttribute('lang', 'ar');
+    html.setAttribute('dir', 'rtl');
+    if(langBtn) langBtn.innerHTML = '🌐';
+    
+    // Update placeholders
+    const username = document.getElementById('username');
+    const password = document.getElementById('password');
+    if(username) username.placeholder = 'اسم المستخدم';
+    if(password) password.placeholder = 'كلمة المرور';
+  } else {
+    html.setAttribute('lang', 'en');
+    html.setAttribute('dir', 'ltr');
+    if(langBtn) langBtn.innerHTML = '🌐';
+    
+    // Update placeholders
+    const username = document.getElementById('username');
+    const password = document.getElementById('password');
+    if(username) username.placeholder = 'Username';
+    if(password) password.placeholder = 'Password';
+  }
+}
+
+// Set initial placeholders on page load
+window.addEventListener('DOMContentLoaded', function() {
+  const username = document.getElementById('username');
+  const password = document.getElementById('password');
+  if(username) username.placeholder = 'اسم المستخدم';
+  if(password) password.placeholder = 'كلمة المرور';
+});
+
+/* ========== LOGIN SYSTEM ========== */
+const correctUser = "E2";
+const correctPass = "E2";
+
+document.getElementById("loginBtn").addEventListener("click", checkLogin);
+document.getElementById("password").addEventListener("keypress", function(e) {
+  if (e.key === "Enter") checkLogin();
+});
+
+function checkLogin() {
+  const user = document.getElementById("username").value;
+  const pass = document.getElementById("password").value;
+  const errorDiv = document.getElementById("loginError");
+
+  if (user === correctUser && pass === correctPass) {
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("welcomePage").style.display = "flex";
+
+    setTimeout(() => {
+      document.getElementById("welcomePage").style.display = "none";
+      document.getElementById("header").style.display = "block";
+      document.querySelector("main").style.display = "block";
+    }, 3000);
+  } else {
+    errorDiv.innerText = "❌ Incorrect username or password!";
+    
+    // Shake animation for inputs
+    const inputs = document.querySelectorAll('#loginPage input');
+    inputs.forEach(input => {
+      input.style.animation = 'shake 0.5s';
+      setTimeout(() => {input.style.animation = '';}, 500);
+    });
+  }
+}
+
+/* ========== TIME & WEATHER ========== */
+setInterval(() => {
+  document.getElementById("dt").innerText = new Date().toLocaleString();
+}, 1000);
+
+function updateWeather(){
+  let temp = (20 + Math.random()*10).toFixed(1);
+  let humidity = (40 + Math.random()*30).toFixed(0);
+  document.getElementById("tempValue").innerText = temp + " °C";
+  document.getElementById("humidityValue").innerText = humidity + " %";
+}
+setInterval(updateWeather, 600000);
+updateWeather();
+
+/* ========== EQUIPMENT FACTORY ========== */
+const makeEquip=(code,name,loc,man,model,status="Running",type="General")=>{
+  let technical={};
+  if(type==="Generator"){technical={"Rated Power (kVA)":"1500","Rated Voltage (V)":"400","Frequency (Hz)":"50","Power Factor":"0.8","Fuel Type":"Diesel","Engine Speed (RPM)":"1500","Coolant Temp (°C)":"82","Oil Pressure (bar)":"4.2","Battery Voltage (V)":"24"};}
+  else if(type==="UPS"){technical={"Input Voltage (V)":"400","Output Voltage (V)":"230","Rated Capacity (kVA)":"160","Battery Type":"VRLA","Battery Autonomy (min)":"45","Load Level (%)":"68","Bypass Mode":"Automatic"};}
+  else if(type==="CCR"){technical={"Output Current (A)":"6.6","Max Voltage (V)":"5000","Rated Power (kVA)":"20","Regulation Mode":"Constant Current","Insulation Resistance (MΩ)":">10","No. of Circuits":"4"};}
+  else if(type==="Pump"){technical={"Flow Rate (m³/h)":"180","Total Head (m)":"65","Motor Power (kW)":"55","Motor Speed (RPM)":"1480","Discharge Pressure (bar)":"9.5","Efficiency (%)":"78"};}
+  else if(type==="HVAC"){technical={"Cooling Capacity (TR)":"250","Chilled Water Temp (°C)":"7","Return Water Temp (°C)":"12","Compressor Type":"Centrifugal","Refrigerant":"R134a","Air Flow Rate (CFM)":"48000"};}
+  else if(type==="XRay"){technical={"Tunnel Size (mm)":"1000x1000","Penetration (Steel mm)":"40","Generator Voltage (kV)":"160","Image Resolution":"HD","Conveyor Speed (m/s)":"0.22","Radiation Leakage (µSv/h)":"<1"};}
+  else if(type==="WalkThrough"){technical={"Detection Zones":"33","Sensitivity Levels":"0-255","Operating Frequency":"50 Hz","Alarm Volume (dB)":"90","Power Supply":"220 VAC","Operating Temp (°C)":"-20 to +60"};}
+  else if(type==="Conveyor"){technical={"Motor Power (kW)":"7.5","Speed (m/s)":"1.2","Length (m)":"25","Width (m)":"0.8","Capacity (kg)":"1200"};}
+  else if(type==="GearMotor"){technical={"Rated Torque (Nm)":"250","Speed (RPM)":"30","Voltage (V)":"400","Motor Power (kW)":"5.5","Gear Ratio":"20:1"};}
+  else if(type==="Sensor"){technical={"Type":"Photo/Proximity","Range (m)":"0.5","Accuracy (mm)":"2","Response Time (ms)":"20"};}
+  else if(type==="Panel"){technical={"Rated Voltage (V)":"400","Rated Current (A)":"250","No. of Breakers":"12","Protection Type":"MCCB","IP Rating":"54"}}
+  return {core:{code,name,location:loc,manufacturer:man,model,status,type},technical,files:[],locationLat:null,locationLng:null};
+};
+
+/* ========== DATABASE ========== */
+let db={assets:{
+"Power Systems":{
+  "Generators":[
+    makeEquip("GEN-01","Main Generator","Power Station","CAT","3516B","Running","Generator"),
+    makeEquip("GEN-02","Standby Generator","Power Station","MTU","16V4000","Running","Generator"),
+    makeEquip("GEN-03","Emergency Generator","Terminal 1","Cummins","QSK60","Standby","Generator"),
+    makeEquip("GEN-04","Cargo Generator","Cargo Area","Perkins","4016TAG","Running","Generator"),
+    makeEquip("GEN-05","ATC Generator","ATC Tower","CAT","C175","Running","Generator")
+  ],
+  "UPS":[
+    makeEquip("UPS-01","UPS Terminal 1","Terminal 1","Eaton","93PM","Running","UPS"),
+    makeEquip("UPS-02","UPS Terminal 2","Terminal 2","APC","Galaxy VX","Running","UPS"),
+    makeEquip("UPS-03","UPS ATC","ATC","Vertiv","Liebert EXL","Running","UPS"),
+    makeEquip("UPS-04","UPS BHS","Baggage Hall","Eaton","9395","Running","UPS"),
+    makeEquip("UPS-05","UPS IT","IT Room","APC","Symmetra PX","Running","UPS")
+  ]
+},
+"Airfield Lighting":{
+  "CCR":[
+    makeEquip("CCR-01","CCR RWY 08","AFL Room","ADB","CCR-20","Running","CCR"),
+    makeEquip("CCR-02","CCR RWY 26","AFL Room","Siemens","SICR","Running","CCR"),
+    makeEquip("CCR-03","CCR TWY A","AFL","ADB","CCR-10","Running","CCR"),
+    makeEquip("CCR-04","CCR TWY B","AFL","ADB","CCR-15","Running","CCR"),
+    makeEquip("CCR-05","CCR Apron","AFL","Siemens","SICR","Running","CCR")
+  ]
+},
+"Mechanical":{
+  "Pumps":[
+    makeEquip("P-01","Chilled Water Pump","Plant Room","Grundfos","CR90","Running","Pump"),
+    makeEquip("P-02","Fire Fighting Pump","Fire Room","UL/FM","NFPA20","Running","Pump"),
+    makeEquip("P-03","Domestic Water Pump","Utility","KSB","ETA","Running","Pump"),
+    makeEquip("P-04","Drainage Pump","Basement","Flygt","NP","Running","Pump"),
+    makeEquip("P-05","Irrigation Pump","Landscape","Pedrollo","CP","Running","Pump")
+  ],
+  "HVAC":[
+    makeEquip("HVAC-01","Chiller No.1","Plant","Trane","CVHF","Running","HVAC"),
+    makeEquip("HVAC-02","Chiller No.2","Plant","Carrier","19XR","Running","HVAC"),
+    makeEquip("HVAC-03","AHU Terminal 1","T1","Daikin","AHU","Running","HVAC"),
+    makeEquip("HVAC-04","AHU Terminal 2","T2","York","AHU","Running","HVAC"),
+    makeEquip("HVAC-05","FCU Offices","Admin","LG","FCU","Running","HVAC")
+  ]
+},
+"Security Screening Systems":{
+  "XRay":[
+    makeEquip("XR-01","Baggage X-Ray T1","Terminal 1","Smiths","HI-SCAN","Running","XRay"),
+    makeEquip("XR-02","Baggage X-Ray T2","Terminal 2","Rapiscan","628XR","Running","XRay"),
+    makeEquip("XR-03","Cargo X-Ray","Cargo","Smiths","HI-SCAN","Running","XRay"),
+    makeEquip("XR-04","Oversize X-Ray","Terminal 1","Rapiscan","632XR","Running","XRay"),
+    makeEquip("XR-05","Hand Luggage X-Ray","Security","Smiths","6040","Running","XRay")
+  ],
+  "Walk Through":[
+    makeEquip("WT-01","Walk Through Gate A","Departure","CEIA","PMD2","Running","WalkThrough"),
+    makeEquip("WT-02","Walk Through Gate B","Departure","Garrett","PD6500i","Running","WalkThrough"),
+    makeEquip("WT-03","Walk Through Arrival","Arrival","CEIA","PMD2","Running","WalkThrough"),
+    makeEquip("WT-04","Walk Through VIP","VIP Hall","Garrett","PD6500i","Running","WalkThrough"),
+    makeEquip("WT-05","Walk Through Staff","Staff Gate","CEIA","PMD2","Running","WalkThrough")
+  ]
+},
+"BHS – Baggage Handling System":{
+  "Conveyors":[
+    makeEquip("BHS-CV-01","Arrival Conveyor","Arrival Hall","Siemens","CV35","Running","Conveyor"),
+    makeEquip("BHS-CV-02","Departure Conveyor","Departure Hall","Siemens","CV40","Running","Conveyor"),
+    makeEquip("BHS-CV-03","Sorting Conveyor","Sorting Area","Siemens","CV45","Running","Conveyor"),
+    makeEquip("BHS-CV-04","Transfer Conveyor 1","BHS Area","Siemens","CV50","Running","Conveyor"),
+    makeEquip("BHS-CV-05","Transfer Conveyor 2","BHS Area","Siemens","CV55","Running","Conveyor")
+  ],
+  "Gear Motors":[
+    makeEquip("GM-01","Gear Motor CV-01","BHS Area","Siemens","RF37","Running","GearMotor"),
+    makeEquip("GM-02","Gear Motor CV-02","BHS Area","Siemens","RF47","Running","GearMotor"),
+    makeEquip("GM-03","Gear Motor CV-03","BHS Area","Siemens","RF57","Running","GearMotor"),
+    makeEquip("GM-04","Gear Motor CV-04","BHS Area","Siemens","RF67","Running","GearMotor"),
+    makeEquip("GM-05","Gear Motor CV-05","BHS Area","Siemens","RF77","Running","GearMotor")
+  ],
+  "Sensors":[
+    makeEquip("SEN-01","Photo Sensor CV-01","BHS","SICK","WTB4","Running","Sensor"),
+    makeEquip("SEN-02","Proximity Sensor CV-02","BHS","IFM","IGT200","Running","Sensor"),
+    makeEquip("SEN-03","Photo Sensor CV-03","BHS","SICK","WTB5","Running","Sensor"),
+    makeEquip("SEN-04","Proximity Sensor CV-04","BHS","IFM","IGT250","Running","Sensor"),
+    makeEquip("SEN-05","Photo Sensor CV-05","BHS","SICK","WTB6","Running","Sensor")
+  ]
+},
+"Electrical Panels":{
+  "Panels":[
+    makeEquip("EP-01","Main Panel T1","T1 Electrical Room","Siemens","MCCB-12","Running","Panel"),
+    makeEquip("EP-02","Main Panel T2","T2 Electrical Room","ABB","MCCB-16","Running","Panel"),
+    makeEquip("EP-03","UPS Panel","IT Room","Schneider","MCCB-8","Running","Panel"),
+    makeEquip("EP-04","Fire Panel","Fire Room","Siemens","MCCB-10","Running","Panel"),
+    makeEquip("EP-05","Aux Panel","Admin","ABB","MCCB-6","Running","Panel")
+  ]
+}
+}};
+
+/* ========== MAINTENANCE REQUIREMENTS BY EQUIPMENT TYPE ========== */
+const maintenanceRequirements = {
+  "Generator": {
+    "Daily": ["Visual inspection", "Check oil level", "Check coolant level", "Check for leaks", "Test battery voltage"],
+    "Weekly": ["Check air filter", "Inspect belts", "Check fuel level", "Test emergency start", "Check exhaust system"],
+    "Monthly": ["Change oil", "Replace oil filter", "Check alternator", "Test load bank", "Inspect wiring", "Check control panel"],
+    "Yearly": ["Replace air filter", "Replace fuel filter", "Test all safety systems", "Calibrate instruments", "Full load test", "Overhaul inspection"]
+  },
+  "UPS": {
+    "Daily": ["Check input/output voltage", "Verify battery status", "Check load level", "Inspect display panel"],
+    "Weekly": ["Test bypass mode", "Check cooling fans", "Inspect batteries for swelling", "Verify alarm systems"],
+    "Monthly": ["Clean air filters", "Check battery connections", "Test automatic transfer", "Inspect capacitors", "Verify load distribution"],
+    "Yearly": ["Battery load test", "Replace batteries if needed", "Capacitor replacement", "Full system calibration", "Update firmware"]
+  },
+  "CCR": {
+    "Daily": ["Check output current", "Verify circuit status", "Inspect indicator lights", "Check isolation transformer"],
+    "Weekly": ["Test backup mode", "Inspect cable connections", "Verify insulation resistance", "Check control panel"],
+    "Monthly": ["Calibrate current output", "Clean components", "Inspect contactors", "Test all circuits", "Check ventilation"],
+    "Yearly": ["Full calibration", "Replace worn components", "Insulation test", "Load test all circuits", "Update control software"]
+  },
+  "Pump": {
+    "Daily": ["Check for leaks", "Monitor vibration", "Check pressure gauges", "Verify flow rate", "Listen for unusual noise"],
+    "Weekly": ["Inspect seals", "Check coupling alignment", "Test pressure relief valve", "Inspect motor bearings", "Check lubrication"],
+    "Monthly": ["Grease bearings", "Check impeller", "Inspect shaft seal", "Test pressure switches", "Check electrical connections"],
+    "Yearly": ["Overhaul pump", "Replace seals", "Replace bearings", "Replace impeller if worn", "Motor overhaul", "Alignment check"]
+  },
+  "HVAC": {
+    "Daily": ["Check supply/return temperatures", "Monitor pressure", "Check for unusual noise", "Verify airflow"],
+    "Weekly": ["Clean/replace filters", "Inspect belts", "Check refrigerant level", "Inspect condensate drain", "Check thermostats"],
+    "Monthly": ["Clean coils", "Lubricate motors", "Check electrical connections", "Inspect ductwork", "Test safety controls"],
+    "Yearly": ["Replace filters", "Refrigerant leak test", "Check compressor", "Clean entire system", "Calibrate controls", "Motor replacement if needed"]
+  },
+  "XRay": {
+    "Daily": ["Image quality check", "Verify penetration", "Check conveyor operation", "Radiation level check"],
+    "Weekly": ["Clean tunnel", "Inspect conveyor belt", "Check emergency stops", "Verify cooling system"],
+    "Monthly": ["Calibrate system", "Check X-ray tube", "Inspect detector", "Clean cooling fans", "Test all safety interlocks"],
+    "Yearly": ["X-ray tube replacement if needed", "Full calibration", "Radiation survey", "Update software", "Replace worn parts"]
+  },
+  "WalkThrough": {
+    "Daily": ["Test detection zones", "Check alarm function", "Verify power supply", "Test sensitivity"],
+    "Weekly": ["Clean panels", "Test with standard samples", "Check all zones", "Inspect cabling"],
+    "Monthly": ["Calibrate sensitivity", "Test emergency procedures", "Check grounding", "Inspect for damage"],
+    "Yearly": ["Full calibration", "Replace worn components", "Software update", "Safety compliance test"]
+  },
+  "Conveyor": {
+    "Daily": ["Check belt alignment", "Listen for noise", "Check emergency stops", "Verify speed"],
+    "Weekly": ["Inspect rollers", "Check motor coupling", "Lubricate bearings", "Inspect belt for wear"],
+    "Monthly": ["Adjust belt tension", "Check gearbox oil", "Inspect chain drives", "Clean sensors", "Check electrical connections"],
+    "Yearly": ["Replace belt if worn", "Replace bearings", "Gearbox oil change", "Motor overhaul", "Replace sensors"]
+  },
+  "GearMotor": {
+    "Daily": ["Check temperature", "Listen for noise", "Check vibration", "Verify rotation"],
+    "Weekly": ["Check oil level", "Inspect coupling", "Check mounting bolts", "Test thermal protection"],
+    "Monthly": ["Change oil", "Inspect gears", "Check seals", "Lubricate if needed", "Check electrical connections"],
+    "Yearly": ["Gearbox overhaul", "Replace seals", "Replace bearings", "Motor winding test", "Full alignment check"]
+  },
+  "Sensor": {
+    "Daily": ["Test detection", "Check alignment", "Verify response time", "Clean lens/sensor"],
+    "Weekly": ["Adjust position if needed", "Check cable connections", "Test in different conditions"],
+    "Monthly": ["Calibrate sensor", "Replace if faulty", "Check mounting", "Inspect for damage"],
+    "Yearly": ["Replace sensor", "Upgrade if available", "Full system test"]
+  },
+  "Panel": {
+    "Daily": ["Check indicator lights", "Verify voltage", "Check for overheating", "Inspect breakers"],
+    "Weekly": ["Tighten connections", "Check ground", "Inspect for corrosion", "Test emergency shutdown"],
+    "Monthly": ["Thermal imaging scan", "Clean contacts", "Check all breakers", "Inspect wiring", "Test protection devices"],
+    "Yearly": ["Replace worn breakers", "Full electrical test", "Update labels", "Replace damaged components"]
+  }
+};
+
+let maintenanceDB = {};
+let inspectionDB = {};
+
+/* ========== NAVIGATION VARIABLES ========== */
+let currentGroup, currentType, currentIndex;
+const overlay = document.getElementById("overlay");
+const content = document.getElementById("content");
+
+/* ========== ASSETS MODULE ========== */
+function openAssets(){
+  let html="<h3>Asset Groups</h3><div class='grid'>";
+  Object.keys(db.assets).forEach(g=>{
+    let icon = g === "Power Systems" ? "⚡" : 
+               g === "Airfield Lighting" ? "💡" : 
+               g === "Mechanical" ? "⚙️" : 
+               g === "Security Screening Systems" ? "🔒" : 
+               g === "BHS – Baggage Handling System" ? "🧳" : 
+               g === "Electrical Panels" ? "🔌" : "📦";
+    html+=`<div class="card" onclick="openGroup('${g}')">
+      <span class="card-icon">${icon}</span>
+      <div class="card-title">${g}</div>
+    </div>`;
+  });
+  html+="</div>";
+  content.innerHTML=html;
+  overlay.classList.add("active");
+}
+
+function openGroup(g){
+  currentGroup=g;
+  let html=`<h3>${g}</h3><div class='grid'>`;
+  Object.keys(db.assets[g]).forEach(t=>{
+    let icon = t === "Generators" ? "🔋" : 
+               t === "UPS" ? "🔌" : 
+               t === "CCR" ? "💡" : 
+               t === "Pumps" ? "💧" : 
+               t === "HVAC" ? "❄️" : 
+               t === "XRay" ? "📡" : 
+               t === "Walk Through" ? "🚪" : 
+               t === "Conveyors" ? "🔄" : 
+               t === "Gear Motors" ? "⚙️" : 
+               t === "Sensors" ? "📡" : 
+               t === "Panels" ? "🔌" : "📦";
+    html+=`<div class="card" onclick="openType('${t}')">
+      <span class="card-icon">${icon}</span>
+      <div class="card-title">${t}</div>
+    </div>`;
+  });
+  html+="</div><button onclick='openAssets()'>⬅ Back</button>";
+  content.innerHTML=html;
+}
+
+function openType(t){
+  currentType=t;
+  let data=db.assets[currentGroup][t];
+  let html=`<h3>${t}</h3><button onclick="addEquipmentForm()">➕ Add Equipment</button><table><tr><th>Code</th><th>Name</th><th>Location</th><th>Status</th><th>Open</th></tr>`;
+  data.forEach((e,i)=>html+=`<tr><td>${e.core.code}</td><td>${e.core.name}</td><td>${e.core.location}</td><td><span class="badge">${e.core.status}</span></td><td><button onclick="openEquipment(${i})">Open</button></td></tr>`);
+  html+=`</table><button onclick="openGroup('${currentGroup}')">⬅ Back</button>`;
+  content.innerHTML=html;
+}
+
+function openEquipment(i){
+  currentIndex = i;
+  let e = db.assets[currentGroup][currentType][i];
+  setParameter(`${e.core.code} – ${e.core.name}`);
+
+  let html = `<h3>${e.core.code} – ${e.core.name}</h3>`;
+
+  // Core Data
+  html += `<div class="section"><b>Core Data</b><table>`;
+  Object.entries(e.core).forEach(([k,v]) => html += `<tr><td><b>${k}</b></td><td>${v}</td></tr>`);
+  html += `</table></div>`;
+
+  // Technical Data
+  html += `<div class="section"><b>Technical Data</b><table>`;
+  Object.entries(e.technical).forEach(([k,v]) => html += `<tr><td><b>${k}</b></td><td>${v}</td></tr>`);
+  html += `</table></div>`;
+
+  // Device Location
+  html += `<div class="section"><b>Device Location</b>`;
+  html += `<label>Latitude:</label><input type="text" id="lat" placeholder="Latitude" value="${e.locationLat || ''}">`;
+  html += `<label>Longitude:</label><input type="text" id="lng" placeholder="Longitude" value="${e.locationLng || ''}">`;
+  html += `<button onclick="saveDeviceLocation(${i})">📍 Save Location</button>`;
+  html += `<button onclick="showDeviceOnMap(${i})">🗺 Show on Map</button>`;
+  html += `<button onclick="shareDeviceLocation(${i})">🔗 Share Location</button></div>`;
+
+  // File Upload
+  html += `<div class="section"><b>Upload Files</b>`;
+  html += `<input type="file" id="deviceFile" style="margin-top:10px">`;
+  html += `<button onclick="uploadDeviceFile(${i})">⬆ Upload File</button>`;
+
+  // Display uploaded files
+  if(e.files && e.files.length > 0){
+    html += `<div class="file-list"><b>Uploaded Files:</b>`;
+    e.files.forEach((f, index) => {
+      html += `<div class="file-item"><span>${f.name}</span><button onclick="downloadUploadedFile(${i}, ${index})">⬇ Download</button></div>`;
+    });
+    html += `</div>`;
+  }
+  html += `</div>`;
+
+  // Action Buttons
+  html += `<button onclick="editEquipment()">✏ Edit</button>`;
+  html += `<button onclick="printPDF()">🖨 Print PDF</button>`;
+  html += `<button onclick="openType('${currentType}')">⬅ Back</button>`;
+
+  content.innerHTML = html;
+}
+
+function uploadDeviceFile(i){
+  const fileInput = document.getElementById("deviceFile");
+  const file = fileInput.files[0];
+  if(!file){
+    alert("Please select a file first!");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e){
+    let device = db.assets[currentGroup][currentType][i];
+    if(!device.files) device.files = [];
+    device.files.push({name: file.name, content: e.target.result});
+    alert(`File "${file.name}" uploaded successfully!`);
+    openEquipment(i);
+  };
+  
+  reader.readAsDataURL(file);
+}
+
+function downloadUploadedFile(deviceIndex, fileIndex){
+  let device = db.assets[currentGroup][currentType][deviceIndex];
+  let file = device.files[fileIndex];
+  
+  const link = document.createElement('a');
+  link.href = file.content;
+  link.download = file.name;
+  link.click();
+}
+
+function saveDeviceLocation(i){
+  let device = db.assets[currentGroup][currentType][i];
+  let lat = parseFloat(document.getElementById("lat").value);
+  let lng = parseFloat(document.getElementById("lng").value);
+  
+  if(isNaN(lat) || isNaN(lng)){
+    alert("Please enter valid latitude and longitude!");
+    return;
+  }
+  
+  device.locationLat = lat;
+  device.locationLng = lng;
+  alert(`Location saved: (${lat}, ${lng})`);
+}
+
+function showDeviceOnMap(i){
+  let device = db.assets[currentGroup][currentType][i];
+  if(!device.locationLat || !device.locationLng){
+    alert("Device location not set! Please save location first.");
+    return;
+  }
+
+  content.innerHTML = `<h3>${device.core.code} – ${device.core.name} Location</h3>
+    <div id="map" style="height:500px;width:100%;border-radius:10px;margin:15px 0;"></div>
+    <button onclick="openEquipment(${i})">⬅ Back</button>`;
+
+  setTimeout(() => {
+    const map = L.map('map').setView([device.locationLat, device.locationLng], 16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    L.marker([device.locationLat, device.locationLng]).addTo(map)
+      .bindPopup(`<b>${device.core.code}</b><br>${device.core.name}`)
+      .openPopup();
+  }, 100);
+}
+
+function shareDeviceLocation(i){
+  let device = db.assets[currentGroup][currentType][i];
+  if(!device.locationLat || !device.locationLng){
+    alert("Device location not set!");
+    return;
+  }
+  
+  let url = `https://www.google.com/maps?q=${device.locationLat},${device.locationLng}`;
+  navigator.clipboard.writeText(url).then(()=>{
+    alert("Map link copied to clipboard!");
+  });
+}
+
+function addEquipmentForm(){
+  let type = currentType;
+  let html = `<h3>Add New ${type}</h3><div class="section"><b>Core Data</b>`;
+  html += `<label>Code</label><input id="code" placeholder="Equipment Code">`;
+  html += `<label>Name</label><input id="name" placeholder="Equipment Name">`;
+  html += `<label>Location</label><input id="location" placeholder="Location">`;
+  html += `<label>Manufacturer</label><input id="manufacturer" placeholder="Manufacturer">`;
+  html += `<label>Model</label><input id="model" placeholder="Model">`;
+  html += `<label>Status</label><select id="status"><option>Running</option><option>Standby</option><option>Fault</option></select></div>`;
+  
+  let techFields = [];
+  if(type==="Generators") techFields=["Rated Power (kVA)","Rated Voltage (V)","Frequency (Hz)","Power Factor","Fuel Type","Engine Speed (RPM)","Coolant Temp (°C)","Oil Pressure (bar)","Battery Voltage (V)"];
+  else if(type==="UPS") techFields=["Input Voltage (V)","Output Voltage (V)","Rated Capacity (kVA)","Battery Type","Battery Autonomy (min)","Load Level (%)","Bypass Mode"];
+  else if(type==="CCR") techFields=["Output Current (A)","Max Voltage (V)","Rated Power (kVA)","Regulation Mode","Insulation Resistance (MΩ)","No. of Circuits"];
+  else if(type==="Pumps") techFields=["Flow Rate (m³/h)","Total Head (m)","Motor Power (kW)","Motor Speed (RPM)","Discharge Pressure (bar)","Efficiency (%)"];
+  else if(type==="HVAC") techFields=["Cooling Capacity (TR)","Chilled Water Temp (°C)","Return Water Temp (°C)","Compressor Type","Refrigerant","Air Flow Rate (CFM)"];
+  else if(type==="XRay") techFields=["Tunnel Size (mm)","Penetration (Steel mm)","Generator Voltage (kV)","Image Resolution","Conveyor Speed (m/s)","Radiation Leakage (µSv/h)"];
+  else if(type==="Walk Through") techFields=["Detection Zones","Sensitivity Levels","Operating Frequency","Alarm Volume (dB)","Power Supply","Operating Temp (°C)"];
+  else if(type==="Conveyors") techFields=["Motor Power (kW)","Speed (m/s)","Length (m)","Width (m)","Capacity (kg)"];
+  else if(type==="Gear Motors") techFields=["Rated Torque (Nm)","Speed (RPM)","Voltage (V)","Motor Power (kW)","Gear Ratio"];
+  else if(type==="Sensors") techFields=["Type","Range (m)","Accuracy (mm)","Response Time (ms)"];
+  else if(type==="Panels") techFields=["Rated Voltage (V)","Rated Current (A)","No. of Breakers","Protection Type","IP Rating"];
+  
+  html += `<div class="section"><b>Technical Data</b>`;
+  techFields.forEach(f => html += `<label>${f}</label><input id="tech-${f}" placeholder="${f}">`);
+  html += `</div>`;
+  
+  html += `<button onclick="saveNewEquipment()">💾 Save</button>`;
+  html += `<button onclick="openType('${currentType}')">⬅ Cancel</button>`;
+  content.innerHTML = html;
+}
+
+function saveNewEquipment(){
+  let tech = {};
+  document.querySelectorAll(`[id^="tech-"]`).forEach(i => {
+    let key = i.id.replace("tech-", "");
+    tech[key] = i.value;
+  });
+  
+  let e = {
+    core: {
+      code: document.getElementById("code").value,
+      name: document.getElementById("name").value,
+      location: document.getElementById("location").value,
+      manufacturer: document.getElementById("manufacturer").value,
+      model: document.getElementById("model").value,
+      status: document.getElementById("status").value,
+      type: currentType
+    },
+    technical: tech,
+    files: [],
+    locationLat: null,
+    locationLng: null
+  };
+  
+  db.assets[currentGroup][currentType].push(e);
+  openType(currentType);
+  setParameter(`${e.core.code} – ${e.core.name}`);
+  alert("Equipment added successfully!");
+}
+
+function editEquipment(){
+  let e = db.assets[currentGroup][currentType][currentIndex];
+  let html = `<h3>Edit ${e.core.code} – ${e.core.name}</h3>`;
+  
+  html += `<div class="section"><b>Core Data</b>`;
+  Object.entries(e.core).forEach(([k,v]) => {
+    if(k === 'status'){
+      html += `<label>${k}</label><select id="core-${k}">
+        <option ${v==='Running'?'selected':''}>Running</option>
+        <option ${v==='Standby'?'selected':''}>Standby</option>
+        <option ${v==='Fault'?'selected':''}>Fault</option>
+      </select>`;
+    } else {
+      html += `<label>${k}</label><input id="core-${k}" value="${v}">`;
+    }
+  });
+  html += `</div>`;
+  
+  html += `<div class="section"><b>Technical Data</b>`;
+  Object.entries(e.technical).forEach(([k,v]) => {
+    html += `<label>${k}</label><input id="tech-${k}" value="${v}">`;
+  });
+  html += `</div>`;
+  
+  html += `<button onclick="saveEdits()">💾 Save Changes</button>`;
+  html += `<button onclick="openEquipment(${currentIndex})">⬅ Cancel</button>`;
+  content.innerHTML = html;
+}
+
+function saveEdits(){
+  let e = db.assets[currentGroup][currentType][currentIndex];
+  Object.keys(e.core).forEach(k => {
+    let el = document.getElementById(`core-${k}`);
+    if(el) e.core[k] = el.value;
+  });
+  Object.keys(e.technical).forEach(k => {
+    let el = document.getElementById(`tech-${k}`);
+    if(el) e.technical[k] = el.value;
+  });
+  openEquipment(currentIndex);
+  alert("Changes saved successfully!");
+}
+
+function printPDF(){
+  let e = db.assets[currentGroup][currentType][currentIndex];
+  const { jsPDF } = window.jspdf;
+  let doc = new jsPDF();
+  
+  // ========== HEADER - UNIFIED DESIGN ========== //
+  // Background gradient header
+  doc.setFillColor(10, 31, 68);
+  doc.rect(0, 0, 210, 45, 'F');
+  
+  // Top accent line
+  doc.setFillColor(6, 182, 212);
+  doc.rect(0, 0, 210, 3, 'F');
+  
+  // Logo area (placeholder - you can add actual logo)
+  doc.setFillColor(255, 255, 255);
+  doc.circle(20, 22, 12, 'F');
+  doc.setFontSize(18);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text("✈", 16, 25);
+  
+  // Title
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.text("KING HUSSEIN INTERNATIONAL AIRPORT", 40, 18);
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.text("Electromechanical Maintenance Division", 40, 26);
+  doc.text("Asset Information Report", 40, 32);
+  
+  // Date on right
+  doc.setFontSize(9);
+  doc.text(`Generated: ${new Date().toLocaleString('en-GB')}`, 200, 38, {align: "right"});
+  
+  // Accent line after header
+  doc.setFillColor(20, 184, 166);
+  doc.rect(0, 45, 210, 2, 'F');
+  
+  // ========== DOCUMENT INFO SECTION ========== //
+  let yPos = 55;
+  
+  // Asset Code & Name - Highlighted Box
+  doc.setFillColor(240, 249, 255);
+  doc.roundedRect(15, yPos, 180, 20, 3, 3, 'F');
+  
+  doc.setDrawColor(6, 182, 212);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(15, yPos, 180, 20, 3, 3, 'S');
+  
+  doc.setFontSize(14);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text(`${e.core.code} - ${e.core.name}`, 20, yPos + 8);
+  
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Location: ${e.core.location} | Type: ${e.core.type}`, 20, yPos + 15);
+  
+  yPos += 28;
+  
+  // ========== CORE DATA TABLE ========== //
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(10, 31, 68);
+  doc.text("CORE INFORMATION", 15, yPos);
+  
+  // Accent line under title
+  doc.setDrawColor(6, 182, 212);
+  doc.setLineWidth(1);
+  doc.line(15, yPos + 2, 55, yPos + 2);
+  
+  yPos += 5;
+  
+  let coreData = Object.entries(e.core).map(([k,v]) => [k, v]);
+  doc.autoTable({
+    startY: yPos,
+    head: [["Property", "Value"]],
+    body: coreData,
+    theme: 'grid',
+    headStyles: {
+      fillColor: [10, 31, 68],
+      textColor: [255, 255, 255],
+      fontSize: 11,
+      fontStyle: 'bold',
+      halign: 'center'
+    },
+    bodyStyles: {
+      fontSize: 10,
+      textColor: [30, 41, 59]
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252]
+    },
+    columnStyles: {
+      0: {fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 60},
+      1: {cellWidth: 120}
+    },
+    margin: {left: 15, right: 15}
+  });
+  
+  yPos = doc.lastAutoTable.finalY + 10;
+  
+  // ========== TECHNICAL DATA TABLE ========== //
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(10, 31, 68);
+  doc.text("TECHNICAL SPECIFICATIONS", 15, yPos);
+  
+  doc.setDrawColor(20, 184, 166);
+  doc.setLineWidth(1);
+  doc.line(15, yPos + 2, 75, yPos + 2);
+  
+  yPos += 5;
+  
+  let techData = Object.entries(e.technical).map(([k,v]) => [k, v]);
+  doc.autoTable({
+    startY: yPos,
+    head: [["Parameter", "Value"]],
+    body: techData,
+    theme: 'grid',
+    headStyles: {
+      fillColor: [20, 184, 166],
+      textColor: [255, 255, 255],
+      fontSize: 11,
+      fontStyle: 'bold',
+      halign: 'center'
+    },
+    bodyStyles: {
+      fontSize: 10,
+      textColor: [30, 41, 59]
+    },
+    alternateRowStyles: {
+      fillColor: [240, 253, 250]
+    },
+    columnStyles: {
+      0: {fontStyle: 'bold', fillColor: [209, 250, 229], cellWidth: 80},
+      1: {cellWidth: 100}
+    },
+    margin: {left: 15, right: 15}
+  });
+  
+  // ========== FOOTER ========== //
+  const pageCount = doc.internal.getNumberOfPages();
+  
+  for(let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    
+    // Footer line
+    doc.setDrawColor(6, 182, 212);
+    doc.setLineWidth(0.5);
+    doc.line(15, 285, 195, 285);
+    
+    // Footer text
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("helvetica", "normal");
+    doc.text("King Hussein International Airport - Electromechanical Maintenance System", 105, 290, {align: "center"});
+    
+    // Page number
+    doc.text(`Page ${i} of ${pageCount}`, 195, 290, {align: "right"});
+    
+    // Document ID
+    doc.text(`Doc ID: ${e.core.code}-${new Date().getTime()}`, 15, 290);
+  }
+  
+  doc.save(`Asset_${e.core.code}_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+/* ========== MAINTENANCE MODULE ========== */
+function openMaintenance(){
+  let html = `<h3>🛠 Maintenance Management</h3>
+  <p>Select Asset Group</p><div class='grid'>`;
+  Object.keys(db.assets).forEach(g => {
+    let icon = g === "Power Systems" ? "⚡" : 
+               g === "Airfield Lighting" ? "💡" : 
+               g === "Mechanical" ? "⚙️" : 
+               g === "Security Screening Systems" ? "🔒" : 
+               g === "BHS – Baggage Handling System" ? "🧳" : 
+               g === "Electrical Panels" ? "🔌" : "📦";
+    html += `<div class='card' onclick="openMaintGroup('${g}')">
+      <span class="card-icon">${icon}</span>
+      <div class="card-title">${g}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  content.innerHTML = html;
+  overlay.classList.add('active');
+}
+
+function openMaintGroup(g){
+  let html = `<h3>${g} - Maintenance</h3><div class='grid'>`;
+  Object.keys(db.assets[g]).forEach(t => {
+    let icon = t === "Generators" ? "🔋" : 
+               t === "UPS" ? "🔌" : 
+               t === "CCR" ? "💡" : 
+               t === "Pumps" ? "💧" : 
+               t === "HVAC" ? "❄️" : 
+               t === "XRay" ? "📡" : 
+               t === "Walk Through" ? "🚪" : 
+               t === "Conveyors" ? "🔄" : 
+               t === "Gear Motors" ? "⚙️" : 
+               t === "Sensors" ? "📡" : 
+               t === "Panels" ? "🔌" : "📦";
+    html += `<div class='card' onclick="openMaintType('${g}','${t}')">
+      <span class="card-icon">${icon}</span>
+      <div class="card-title">${t}</div>
+    </div>`;
+  });
+  html += `</div><button onclick='openMaintenance()'>⬅ Back</button>`;
+  content.innerHTML = html;
+}
+
+function openMaintType(g, t){
+  let data = db.assets[g][t];
+  let html = `<h3>${g} → ${t}</h3>
+  <table><tr><th>Code</th><th>Name</th><th>Location</th><th>Status</th><th>Maintenance</th></tr>`;
+  data.forEach((e, i) => {
+    html += `<tr>
+      <td>${e.core.code}</td>
+      <td>${e.core.name}</td>
+      <td>${e.core.location}</td>
+      <td><span class="badge">${e.core.status}</span></td>
+      <td><button onclick="openMaintCard('${g}','${t}',${i})">Open Card</button></td>
+    </tr>`;
+  });
+  html += `</table><button onclick="openMaintGroup('${g}')">⬅ Back</button>`;
+  content.innerHTML = html;
+}
+
+function openMaintCard(g, t, i){
+  let e = db.assets[g][t][i];
+  let key = `${g}-${t}-${i}`;
+  if(!maintenanceDB[key]) maintenanceDB[key] = {pm: {}, cm: [], files: []};
+
+  // Get equipment type for requirements
+  let equipType = e.core.type;
+  let requirements = maintenanceRequirements[equipType] || {};
+
+  let html = `
+  <div class="section-header">
+    🛠️ Maintenance Card – ${e.core.code}
+  </div>
+
+  <div class="maintenance-form">
+    <table style="width:100%;margin-bottom:20px;">
+      <tr><td><b>Asset Name</b></td><td>${e.core.name}</td></tr>
+      <tr><td><b>Code</b></td><td>${e.core.code}</td></tr>
+      <tr><td><b>Location</b></td><td>${e.core.location}</td></tr>
+      <tr><td><b>Manufacturer</b></td><td>${e.core.manufacturer}</td></tr>
+      <tr><td><b>Model</b></td><td>${e.core.model}</td></tr>
+      <tr><td><b>Status</b></td><td><span class="badge">${e.core.status}</span></td></tr>
+    </table>
+
+    <!-- Maintenance Type Selection -->
+    <div class="section-header">📋 Maintenance Information</div>
+    
+    <div class="form-row">
+      <div class="form-group">
+        <label>Maintenance Type</label>
+        <select id="maintType" onchange="updateMaintenanceRequirements('${equipType}')">
+          <option value="">-- Select Type --</option>
+          <option value="Preventive-Daily">Preventive - Daily</option>
+          <option value="Preventive-Weekly">Preventive - Weekly</option>
+          <option value="Preventive-Monthly">Preventive - Monthly</option>
+          <option value="Preventive-Yearly">Preventive - Yearly</option>
+          <option value="Corrective">Corrective Maintenance</option>
+          <option value="Emergency">Emergency Repair</option>
+          <option value="Breakdown">Breakdown Maintenance</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Work Order No.</label>
+        <input type="text" id="workOrder" placeholder="WO-XXXX">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Technician Name</label>
+        <input type="text" id="techName" placeholder="Enter technician name">
+      </div>
+
+      <div class="form-group">
+        <label>Date & Time</label>
+        <input type="datetime-local" id="maintDate" value="${new Date().toISOString().slice(0,16)}">
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label>Start Time</label>
+        <input type="time" id="startTime">
+      </div>
+
+      <div class="form-group">
+        <label>End Time</label>
+        <input type="time" id="endTime">
+      </div>
+
+      <div class="form-group">
+        <label>Total Hours</label>
+        <input type="number" id="totalHours" placeholder="0.0" step="0.5" readonly>
+      </div>
+    </div>
+
+    <!-- Maintenance Tasks Checklist -->
+    <div id="maintenanceChecklist"></div>
+
+    <!-- Additional Details -->
+    <div class="section-header">📝 Maintenance Details</div>
+
+    <div class="form-group">
+      <label>Problem Description / Findings</label>
+      <textarea id="problemDesc" placeholder="Describe the problem, fault, or inspection findings..." rows="4"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Action Taken / Work Performed</label>
+      <textarea id="actionTaken" placeholder="Describe the maintenance work performed..." rows="4"></textarea>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Spare Parts Used</label>
+        <textarea id="spareParts" placeholder="List all spare parts used..." rows="3"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Tools & Equipment Used</label>
+        <textarea id="toolsUsed" placeholder="List tools and equipment..." rows="3"></textarea>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Equipment Status After Maintenance</label>
+        <select id="statusAfter">
+          <option value="Running">Running - Normal</option>
+          <option value="Running-Monitored">Running - Under Monitoring</option>
+          <option value="Standby">Standby</option>
+          <option value="Out of Service">Out of Service</option>
+          <option value="Needs Further Work">Needs Further Work</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Priority Level</label>
+        <select id="priority">
+          <option value="Normal">Normal</option>
+          <option value="High">High</option>
+          <option value="Critical">Critical</option>
+          <option value="Emergency">Emergency</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Recommendations / Follow-up Actions</label>
+      <textarea id="recommendations" placeholder="Any recommendations or follow-up required..." rows="3"></textarea>
+    </div>
+
+    <!-- File Upload Section -->
+    <div class="section-header">📎 Attachments</div>
+    <div class="form-group">
+      <input type="file" id="maintFile" multiple>
+      <small style="color:#64748b;">You can upload photos, documents, or reports</small>
+    </div>
+  `;
+
+  // Display uploaded files
+  if(maintenanceDB[key].files && maintenanceDB[key].files.length > 0){
+    html += `<div class="file-list"><b>Uploaded Files:</b>`;
+    maintenanceDB[key].files.forEach((f, idx) => {
+      html += `<div class="file-item">
+        <span>📄 ${f.name}</span>
+        <button class="btn btn-sm btn-info" onclick="downloadMaintFile('${key}', ${idx})">⬇ Download</button>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  html += `
+    <!-- Action Buttons -->
+    <div class="btn-group">
+      <button class="btn btn-success" onclick="saveMaintenance('${key}', '${g}', '${t}', ${i})">
+        💾 Save Maintenance Record
+      </button>
+      <button class="btn btn-info" onclick="printMaintenancePDF('${key}', '${g}', '${t}', ${i})">
+        🖨️ Print Report
+      </button>
+      <button class="btn btn-warning" onclick="uploadMaintFiles('${key}', '${g}', '${t}', ${i})">
+        📤 Upload Files
+      </button>
+      <button class="btn btn-secondary" onclick="openMaintType('${g}','${t}')">
+        ⬅ Back
+      </button>
+    </div>
+  </div>`;
+
+  // Display Maintenance History
+  let allRecords = [];
+  Object.entries(maintenanceDB[key].pm).forEach(([period, data]) => {
+    allRecords.push({type: 'PM-'+period, ...data});
+  });
+  maintenanceDB[key].cm.forEach(record => {
+    allRecords.push({type: 'CM', ...record});
+  });
+
+  if(allRecords.length > 0){
+    html += `
+    <div class="section-header">📜 Maintenance History</div>
+    <table style="margin-top:15px;">
+      <tr>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Technician</th>
+        <th>Work Order</th>
+        <th>Status</th>
+        <th>Details</th>
+      </tr>`;
+    allRecords.forEach((record, idx) => {
+      html += `<tr>
+        <td>${record.date}</td>
+        <td><span class="status-badge status-completed">${record.type}</span></td>
+        <td>${record.technician || 'N/A'}</td>
+        <td>${record.workOrder || 'N/A'}</td>
+        <td>${record.statusAfter || 'N/A'}</td>
+        <td><button class="btn btn-sm btn-info" onclick="viewMaintenanceDetails('${key}', ${idx})">View</button></td>
+      </tr>`;
+    });
+    html += `</table>`;
+  }
+
+  content.innerHTML = html;
+
+  // Add event listeners for time calculation
+  setTimeout(() => {
+    const startTime = document.getElementById('startTime');
+    const endTime = document.getElementById('endTime');
+    const totalHours = document.getElementById('totalHours');
+
+    function calculateHours() {
+      if(startTime.value && endTime.value) {
+        const start = new Date('2000-01-01 ' + startTime.value);
+        const end = new Date('2000-01-01 ' + endTime.value);
+        const diff = (end - start) / (1000 * 60 * 60);
+        totalHours.value = diff > 0 ? diff.toFixed(2) : 0;
+      }
+    }
+
+    startTime.addEventListener('change', calculateHours);
+    endTime.addEventListener('change', calculateHours);
+  }, 100);
+}
+
+function updateMaintenanceRequirements(equipType) {
+  const maintType = document.getElementById('maintType').value;
+  const checklistDiv = document.getElementById('maintenanceChecklist');
+  
+  if(!maintType || maintType === 'Corrective' || maintType === 'Emergency' || maintType === 'Breakdown') {
+    checklistDiv.innerHTML = '';
+    return;
+  }
+
+  const period = maintType.split('-')[1]; // Daily, Weekly, Monthly, Yearly
+  const requirements = maintenanceRequirements[equipType];
+  
+  if(!requirements || !requirements[period]) {
+    checklistDiv.innerHTML = '';
+    return;
+  }
+
+  let html = `
+  <div class="section-header">✅ Maintenance Checklist - ${period}</div>
+  <div class="checkbox-group">`;
+  
+  requirements[period].forEach((task, idx) => {
+    html += `
+    <div class="checkbox-item">
+      <input type="checkbox" id="task_${idx}" value="${task}">
+      <label for="task_${idx}">${task}</label>
+    </div>`;
+  });
+  
+  html += `</div>`;
+  checklistDiv.innerHTML = html;
+}
+
+function saveMaintenance(key, g, t, i) {
+  const maintType = document.getElementById('maintType').value;
+  const workOrder = document.getElementById('workOrder').value;
+  const techName = document.getElementById('techName').value;
+  const maintDate = document.getElementById('maintDate').value;
+  const startTime = document.getElementById('startTime').value;
+  const endTime = document.getElementById('endTime').value;
+  const totalHours = document.getElementById('totalHours').value;
+  const problemDesc = document.getElementById('problemDesc').value;
+  const actionTaken = document.getElementById('actionTaken').value;
+  const spareParts = document.getElementById('spareParts').value;
+  const toolsUsed = document.getElementById('toolsUsed').value;
+  const statusAfter = document.getElementById('statusAfter').value;
+  const priority = document.getElementById('priority').value;
+  const recommendations = document.getElementById('recommendations').value;
+
+  if(!maintType || !techName || !actionTaken) {
+    alert('⚠️ Please fill in required fields:\n- Maintenance Type\n- Technician Name\n- Action Taken');
+    return;
+  }
+
+  // Collect checked tasks
+  let completedTasks = [];
+  document.querySelectorAll('[id^="task_"]:checked').forEach(checkbox => {
+    completedTasks.push(checkbox.value);
+  });
+
+  const record = {
+    date: new Date().toLocaleString(),
+    maintType: maintType,
+    workOrder: workOrder,
+    technician: techName,
+    maintDate: maintDate,
+    startTime: startTime,
+    endTime: endTime,
+    totalHours: totalHours,
+    problemDesc: problemDesc,
+    actionTaken: actionTaken,
+    spareParts: spareParts,
+    toolsUsed: toolsUsed,
+    statusAfter: statusAfter,
+    priority: priority,
+    recommendations: recommendations,
+    completedTasks: completedTasks
+  };
+
+  if(!maintenanceDB[key]) maintenanceDB[key] = {pm: {}, cm: [], files: []};
+
+  if(maintType.startsWith('Preventive')) {
+    const period = maintType.split('-')[1];
+    maintenanceDB[key].pm[period] = record;
+  } else {
+    maintenanceDB[key].cm.push(record);
+  }
+
+  // Update equipment status
+  db.assets[g][t][i].core.status = statusAfter;
+
+  alert('✅ Maintenance record saved successfully!');
+  openMaintCard(g, t, i);
+}
+
+function viewMaintenanceDetails(key, idx) {
+  let allRecords = [];
+  Object.entries(maintenanceDB[key].pm).forEach(([period, data]) => {
+    allRecords.push({type: 'PM-'+period, ...data});
+  });
+  maintenanceDB[key].cm.forEach(record => {
+    allRecords.push({type: 'CM', ...record});
+  });
+  
+  let record = allRecords[idx];
+  
+  let html = `
+  <div class="section-header">
+    📋 Maintenance Record Details
+  </div>
+  
+  <div class="maintenance-form">
+    <table style="width:100%; margin-bottom:20px;">
+      <tr><td><b>Type</b></td><td><span class="status-badge status-completed">${record.type}</span></td></tr>
+      <tr><td><b>Date</b></td><td>${record.date}</td></tr>
+      <tr><td><b>Maintenance Type</b></td><td>${record.maintType || 'N/A'}</td></tr>
+      <tr><td><b>Work Order</b></td><td>${record.workOrder || 'N/A'}</td></tr>
+      <tr><td><b>Technician</b></td><td>${record.technician || 'N/A'}</td></tr>
+      <tr><td><b>Maintenance Date/Time</b></td><td>${record.maintDate || 'N/A'}</td></tr>
+      <tr><td><b>Start Time</b></td><td>${record.startTime || 'N/A'}</td></tr>
+      <tr><td><b>End Time</b></td><td>${record.endTime || 'N/A'}</td></tr>
+      <tr><td><b>Total Hours</b></td><td>${record.totalHours || 'N/A'} hours</td></tr>
+      <tr><td><b>Priority</b></td><td><span class="badge">${record.priority || 'Normal'}</span></td></tr>
+      <tr><td><b>Status After</b></td><td><span class="badge">${record.statusAfter || 'N/A'}</span></td></tr>
+    </table>
+    
+    ${record.completedTasks && record.completedTasks.length > 0 ? `
+    <div class="section-header">✅ Completed Tasks</div>
+    <div class="checkbox-group" style="margin-bottom:20px;">
+      ${record.completedTasks.map(task => `
+        <div class="checkbox-item" style="border-color:#14b8a6;">
+          <input type="checkbox" checked disabled>
+          <label>${task}</label>
+        </div>
+      `).join('')}
+    </div>` : ''}
+    
+    ${record.problemDesc ? `
+    <div class="section">
+      <b>Problem Description / Findings:</b>
+      <p style="margin-top:10px; padding:15px; background:#f8fafc; border-radius:8px; border-left:4px solid #0a1f44;">
+        ${record.problemDesc}
+      </p>
+    </div>` : ''}
+    
+    ${record.actionTaken ? `
+    <div class="section">
+      <b>Action Taken / Work Performed:</b>
+      <p style="margin-top:10px; padding:15px; background:#f0fdf4; border-radius:8px; border-left:4px solid #14b8a6;">
+        ${record.actionTaken}
+      </p>
+    </div>` : ''}
+    
+    ${record.spareParts ? `
+    <div class="section">
+      <b>Spare Parts Used:</b>
+      <p style="margin-top:10px; padding:15px; background:#fef3c7; border-radius:8px; border-left:4px solid #f59e0b;">
+        ${record.spareParts}
+      </p>
+    </div>` : ''}
+    
+    ${record.toolsUsed ? `
+    <div class="section">
+      <b>Tools & Equipment Used:</b>
+      <p style="margin-top:10px; padding:15px; background:#e0f2fe; border-radius:8px; border-left:4px solid #0284c7;">
+        ${record.toolsUsed}
+      </p>
+    </div>` : ''}
+    
+    ${record.recommendations ? `
+    <div class="section">
+      <b>Recommendations / Follow-up Actions:</b>
+      <p style="margin-top:10px; padding:15px; background:#fef2f2; border-radius:8px; border-left:4px solid #ef4444;">
+        ${record.recommendations}
+      </p>
+    </div>` : ''}
+    
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="history.back()">⬅ Back</button>
+    </div>
+  </div>`;
+  
+  content.innerHTML = html;
+}
+
+function uploadMaintFiles(key, g, t, i) {
+  const fileInput = document.getElementById('maintFile');
+  const files = fileInput.files;
+  
+  if(!files || files.length === 0) {
+    alert('⚠️ Please select files to upload!');
+    return;
+  }
+
+  let uploaded = 0;
+  for(let file of files) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      if(!maintenanceDB[key].files) maintenanceDB[key].files = [];
+      maintenanceDB[key].files.push({name: file.name, content: e.target.result});
+      uploaded++;
+      
+      if(uploaded === files.length) {
+        alert(`✅ ${uploaded} file(s) uploaded successfully!`);
+        openMaintCard(g, t, i);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+}
+
+function downloadMaintFile(key, idx) {
+  const file = maintenanceDB[key].files[idx];
+  const link = document.createElement('a');
+  link.href = file.content;
+  link.download = file.name;
+  link.click();
+}
+
+function printMaintenancePDF(key, g, t, i){
+  const { jsPDF } = window.jspdf;
+  let doc = new jsPDF();
+  let e = db.assets[g][t][i];
+  let record = maintenanceDB[key] || {pm: {}, cm: [], files: []};
+
+  // ========== HEADER - UNIFIED DESIGN ========== //
+  doc.setFillColor(10, 31, 68);
+  doc.rect(0, 0, 210, 45, 'F');
+  
+  doc.setFillColor(6, 182, 212);
+  doc.rect(0, 0, 210, 3, 'F');
+  
+  // Logo
+  doc.setFillColor(255, 255, 255);
+  doc.circle(20, 22, 12, 'F');
+  doc.setFontSize(18);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text("✈", 16, 25);
+  
+  // Title
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.text("KING HUSSEIN INTERNATIONAL AIRPORT", 40, 18);
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.text("Electromechanical Maintenance Division", 40, 26);
+  doc.text("Maintenance Report", 40, 32);
+  
+  doc.setFontSize(9);
+  doc.text(`Generated: ${new Date().toLocaleString('en-GB')}`, 200, 38, {align: "right"});
+  
+  doc.setFillColor(20, 184, 166);
+  doc.rect(0, 45, 210, 2, 'F');
+  
+  // ========== ASSET INFO ========== //
+  let yPos = 55;
+  
+  doc.setFillColor(240, 249, 255);
+  doc.roundedRect(15, yPos, 180, 25, 3, 3, 'F');
+  doc.setDrawColor(6, 182, 212);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(15, yPos, 180, 25, 3, 3, 'S');
+  
+  doc.setFontSize(14);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text(`ASSET: ${e.core.code} - ${e.core.name}`, 20, yPos + 8);
+  
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Location: ${e.core.location}`, 20, yPos + 14);
+  doc.text(`Manufacturer: ${e.core.manufacturer} | Model: ${e.core.model}`, 20, yPos + 19);
+  
+  yPos += 33;
+  
+  // ========== CORE DATA ========== //
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(10, 31, 68);
+  doc.text("ASSET DETAILS", 15, yPos);
+  doc.setDrawColor(6, 182, 212);
+  doc.setLineWidth(1);
+  doc.line(15, yPos + 2, 50, yPos + 2);
+  yPos += 5;
+  
+  let coreData = Object.entries(e.core).map(([k,v]) => [k, v]);
+  doc.autoTable({
+    startY: yPos,
+    head: [["Property", "Value"]],
+    body: coreData,
+    theme: 'grid',
+    headStyles: {fillColor: [10, 31, 68], textColor: [255, 255, 255], fontSize: 10, fontStyle: 'bold'},
+    bodyStyles: {fontSize: 9},
+    alternateRowStyles: {fillColor: [248, 250, 252]},
+    columnStyles: {0: {fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 55}},
+    margin: {left: 15, right: 15}
+  });
+  yPos = doc.lastAutoTable.finalY + 8;
+  
+  // ========== TECHNICAL DATA ========== //
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.text("TECHNICAL SPECIFICATIONS", 15, yPos);
+  doc.setDrawColor(20, 184, 166);
+  doc.line(15, yPos + 2, 75, yPos + 2);
+  yPos += 5;
+  
+  let techData = Object.entries(e.technical).map(([k,v]) => [k, v]);
+  doc.autoTable({
+    startY: yPos,
+    head: [["Parameter", "Value"]],
+    body: techData,
+    theme: 'grid',
+    headStyles: {fillColor: [20, 184, 166], textColor: [255, 255, 255], fontSize: 10, fontStyle: 'bold'},
+    bodyStyles: {fontSize: 9},
+    alternateRowStyles: {fillColor: [240, 253, 250]},
+    columnStyles: {0: {fontStyle: 'bold', fillColor: [209, 250, 229], cellWidth: 70}},
+    margin: {left: 15, right: 15}
+  });
+  yPos = doc.lastAutoTable.finalY + 8;
+  
+  // ========== PREVENTIVE MAINTENANCE RECORDS ========== //
+  if(Object.keys(record.pm).length > 0) {
+    if(yPos > 220) {
+      doc.addPage();
+      yPos = 20;
+    }
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(230, 126, 34);
+    doc.text("PREVENTIVE MAINTENANCE RECORDS", 15, yPos);
+    doc.setDrawColor(230, 126, 34);
+    doc.line(15, yPos + 2, 90, yPos + 2);
+    yPos += 8;
+    
+    Object.entries(record.pm).forEach(([period, data]) => {
+      if(yPos > 250) {
+        doc.addPage();
+        yPos = 20;
+      }
+      
+      // PM Record Box
+      doc.setFillColor(254, 243, 199);
+      doc.roundedRect(15, yPos, 180, 10, 2, 2, 'F');
+      doc.setFontSize(11);
+      doc.setTextColor(146, 64, 14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${period} Maintenance - ${data.date}`, 20, yPos + 7);
+      yPos += 15;
+      
+      // Details Table
+      let pmDetails = [
+        ["Maintenance Type", data.maintType || period],
+        ["Work Order", data.workOrder || 'N/A'],
+        ["Technician", data.technician || 'N/A'],
+        ["Date & Time", data.maintDate || data.date],
+        ["Duration", data.startTime && data.endTime ? `${data.startTime} - ${data.endTime} (${data.totalHours}h)` : 'N/A'],
+        ["Priority", data.priority || 'Normal'],
+        ["Status After", data.statusAfter || 'Running']
+      ];
+      
+      doc.autoTable({
+        startY: yPos,
+        body: pmDetails,
+        theme: 'grid',
+        bodyStyles: {fontSize: 9},
+        columnStyles: {
+          0: {fontStyle: 'bold', fillColor: [254, 243, 199], cellWidth: 60},
+          1: {cellWidth: 120}
+        },
+        margin: {left: 20, right: 15}
+      });
+      yPos = doc.lastAutoTable.finalY + 5;
+      
+      // Tasks Completed
+      if(data.completedTasks && data.completedTasks.length > 0) {
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(230, 126, 34);
+        doc.text("Tasks Completed:", 20, yPos);
+        yPos += 5;
+        
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(60, 60, 60);
+        data.completedTasks.forEach((task, idx) => {
+          doc.text(`✓ ${task}`, 25, yPos);
+          yPos += 5;
+          if(yPos > 270) {
+            doc.addPage();
+            yPos = 20;
+          }
+        });
+        yPos += 3;
+      }
+      
+      // Problem & Action
+      if(data.problemDesc) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(100, 116, 139);
+        doc.text("Problem Description:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let problemLines = doc.splitTextToSize(data.problemDesc, 170);
+        doc.text(problemLines, 20, yPos);
+        yPos += problemLines.length * 5 + 3;
+      }
+      
+      if(data.actionTaken) {
+        if(yPos > 260) {
+          doc.addPage();
+          yPos = 20;
+        }
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(100, 116, 139);
+        doc.text("Action Taken:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let actionLines = doc.splitTextToSize(data.actionTaken, 170);
+        doc.text(actionLines, 20, yPos);
+        yPos += actionLines.length * 5 + 3;
+      }
+      
+      // Spare Parts
+      if(data.spareParts) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text("Spare Parts Used:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let partsLines = doc.splitTextToSize(data.spareParts, 170);
+        doc.text(partsLines, 20, yPos);
+        yPos += partsLines.length * 5 + 3;
+      }
+      
+      // Tools & Equipment
+      if(data.toolsUsed) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text("Tools & Equipment Used:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let toolLines = doc.splitTextToSize(data.toolsUsed, 170);
+        doc.text(toolLines, 20, yPos);
+        yPos += toolLines.length * 5 + 3;
+      }
+      
+      // Recommendations
+      if(data.recommendations) {
+        if(yPos > 260) {
+          doc.addPage();
+          yPos = 20;
+        }
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(192, 57, 43);
+        doc.text("Recommendations:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(60, 60, 60);
+        let recLines = doc.splitTextToSize(data.recommendations, 170);
+        doc.text(recLines, 20, yPos);
+        yPos += recLines.length * 5 + 8;
+      }
+    });
+  }
+  
+  // ========== CORRECTIVE MAINTENANCE RECORDS ========== //
+  if(record.cm.length > 0) {
+    if(yPos > 220) {
+      doc.addPage();
+      yPos = 20;
+    }
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(192, 57, 43);
+    doc.text("CORRECTIVE MAINTENANCE RECORDS", 15, yPos);
+    doc.setDrawColor(192, 57, 43);
+    doc.line(15, yPos + 2, 90, yPos + 2);
+    yPos += 8;
+    
+    record.cm.forEach((data, idx) => {
+      if(yPos > 250) {
+        doc.addPage();
+        yPos = 20;
+      }
+      
+      // CM Record Box
+      doc.setFillColor(254, 226, 226);
+      doc.roundedRect(15, yPos, 180, 10, 2, 2, 'F');
+      doc.setFontSize(11);
+      doc.setTextColor(127, 29, 29);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Corrective Maintenance #${idx + 1} - ${data.date}`, 20, yPos + 7);
+      yPos += 15;
+      
+      // Details Table
+      let cmDetails = [
+        ["Maintenance Type", data.maintType || 'Corrective'],
+        ["Work Order", data.workOrder || 'N/A'],
+        ["Technician", data.technician || 'N/A'],
+        ["Date & Time", data.maintDate || data.date],
+        ["Duration", data.startTime && data.endTime ? `${data.startTime} - ${data.endTime} (${data.totalHours}h)` : 'N/A'],
+        ["Priority", data.priority || 'Normal'],
+        ["Status After", data.statusAfter || 'Running']
+      ];
+      
+      doc.autoTable({
+        startY: yPos,
+        body: cmDetails,
+        theme: 'grid',
+        bodyStyles: {fontSize: 9},
+        columnStyles: {
+          0: {fontStyle: 'bold', fillColor: [254, 226, 226], cellWidth: 60},
+          1: {cellWidth: 120}
+        },
+        margin: {left: 20, right: 15}
+      });
+      yPos = doc.lastAutoTable.finalY + 5;
+      
+      // Problem & Action
+      if(data.problemDesc) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(100, 116, 139);
+        doc.text("Problem Description:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let problemLines = doc.splitTextToSize(data.problemDesc, 170);
+        doc.text(problemLines, 20, yPos);
+        yPos += problemLines.length * 5 + 3;
+      }
+      
+      if(data.actionTaken) {
+        if(yPos > 260) {
+          doc.addPage();
+          yPos = 20;
+        }
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text("Action Taken:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let actionLines = doc.splitTextToSize(data.actionTaken, 170);
+        doc.text(actionLines, 20, yPos);
+        yPos += actionLines.length * 5 + 3;
+      }
+      
+      if(data.spareParts) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text("Spare Parts Used:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let partsLines = doc.splitTextToSize(data.spareParts, 170);
+        doc.text(partsLines, 20, yPos);
+        yPos += partsLines.length * 5 + 3;
+      }
+      
+      if(data.toolsUsed) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text("Tools & Equipment Used:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        let toolLines = doc.splitTextToSize(data.toolsUsed, 170);
+        doc.text(toolLines, 20, yPos);
+        yPos += toolLines.length * 5 + 3;
+      }
+      
+      if(data.recommendations) {
+        if(yPos > 260) {
+          doc.addPage();
+          yPos = 20;
+        }
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(192, 57, 43);
+        doc.text("Recommendations:", 20, yPos);
+        yPos += 5;
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(60, 60, 60);
+        let recLines = doc.splitTextToSize(data.recommendations, 170);
+        doc.text(recLines, 20, yPos);
+        yPos += recLines.length * 5 + 8;
+      }
+    });
+  }
+  
+  // ========== FILES ========== //
+  if(record.files && record.files.length > 0) {
+    if(yPos > 250) {
+      doc.addPage();
+      yPos = 20;
+    }
+    
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(52, 73, 94);
+    doc.text("ATTACHMENTS", 15, yPos);
+    doc.setDrawColor(52, 73, 94);
+    doc.line(15, yPos + 2, 50, yPos + 2);
+    yPos += 5;
+    
+    let fileBody = record.files.map((f, idx) => [idx + 1, f.name, "Attached"]);
+    doc.autoTable({
+      startY: yPos,
+      head: [["#", "File Name", "Status"]],
+      body: fileBody,
+      theme: 'grid',
+      headStyles: {fillColor: [52, 73, 94], textColor: [255, 255, 255], fontSize: 9, fontStyle: 'bold'},
+      bodyStyles: {fontSize: 8},
+      alternateRowStyles: {fillColor: [241, 245, 249]},
+      margin: {left: 15, right: 15}
+    });
+  }
+  
+  // ========== FOOTER ========== //
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(6, 182, 212);
+    doc.setLineWidth(0.5);
+    doc.line(15, 285, 195, 285);
+    
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("helvetica", "normal");
+    doc.text("King Hussein International Airport - Maintenance Management System", 105, 290, {align: "center"});
+    doc.text(`Page ${i} of ${pageCount}`, 195, 290, {align: "right"});
+    doc.text(`Doc ID: MAINT-${e.core.code}-${new Date().getTime()}`, 15, 290);
+  }
+  
+  doc.save(`Maintenance_${e.core.code}_${new Date().toISOString().slice(0,10)}.pdf`);
+  alert('✅ Maintenance report generated successfully!');
+}
+
+/* ========== INSPECTIONS MODULE ========== */
+function openInspections(){
+  let html = `<h3>🔍 Inspections Management</h3>
+  <p>Select Asset Group</p><div class='grid'>`;
+  Object.keys(db.assets).forEach(g => {
+    let icon = g === "Power Systems" ? "⚡" : 
+               g === "Airfield Lighting" ? "💡" : 
+               g === "Mechanical" ? "⚙️" : 
+               g === "Security Screening Systems" ? "🔒" : 
+               g === "BHS – Baggage Handling System" ? "🧳" : 
+               g === "Electrical Panels" ? "🔌" : "📦";
+    html += `<div class='card' onclick="openInspGroup('${g}')">
+      <span class="card-icon">${icon}</span>
+      <div class="card-title">${g}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  content.innerHTML = html;
+  overlay.classList.add('active');
+}
+
+function openInspGroup(g){
+  let html = `<h3>${g} - Inspections</h3><div class='grid'>`;
+  Object.keys(db.assets[g]).forEach(t => {
+    let icon = t === "Generators" ? "🔋" : 
+               t === "UPS" ? "🔌" : 
+               t === "CCR" ? "💡" : 
+               t === "Pumps" ? "💧" : 
+               t === "HVAC" ? "❄️" : 
+               t === "XRay" ? "📡" : 
+               t === "Walk Through" ? "🚪" : 
+               t === "Conveyors" ? "🔄" : 
+               t === "Gear Motors" ? "⚙️" : 
+               t === "Sensors" ? "📡" : 
+               t === "Panels" ? "🔌" : "📦";
+    html += `<div class='card' onclick="openInspType('${g}','${t}')">
+      <span class="card-icon">${icon}</span>
+      <div class="card-title">${t}</div>
+    </div>`;
+  });
+  html += `</div><button onclick='openInspections()'>⬅ Back</button>`;
+  content.innerHTML = html;
+}
+
+function openInspType(g, t){
+  let data = db.assets[g][t];
+  let html = `<h3>${g} → ${t} - Inspections</h3>
+  <table><tr><th>Code</th><th>Name</th><th>Location</th><th>Status</th><th>Inspect</th></tr>`;
+  data.forEach((e, i) => {
+    html += `<tr>
+      <td>${e.core.code}</td>
+      <td>${e.core.name}</td>
+      <td>${e.core.location}</td>
+      <td><span class="badge">${e.core.status}</span></td>
+      <td><button onclick="openInspCard('${g}','${t}',${i})">Inspection</button></td>
+    </tr>`;
+  });
+  html += `</table><button onclick="openInspGroup('${g}')">⬅ Back</button>`;
+  content.innerHTML = html;
+}
+
+function openInspCard(g, t, i){
+  let e = db.assets[g][t][i];
+  let key = `${g}-${t}-${i}`;
+  if(!inspectionDB[key]) inspectionDB[key] = [];
+
+  let html = `<h3>Inspection Card – ${e.core.code}</h3>
+  <table>
+    <tr><td><b>Asset</b></td><td>${e.core.name}</td></tr>
+    <tr><td><b>Location</b></td><td>${e.core.location}</td></tr>
+    <tr><td><b>Status</b></td><td>${e.core.status}</td></tr>
+  </table>
+
+  <div class="section">
+    <h4>New Inspection</h4>
+    <label>Inspector Name</label>
+    <input id="inspectorName" placeholder="Enter inspector name">
+    
+    <label>Inspection Type</label>
+    <select id="inspType">
+      <option>Visual Inspection</option>
+      <option>Performance Test</option>
+      <option>Safety Check</option>
+      <option>Annual Inspection</option>
+    </select>
+    
+    <label>Findings</label>
+    <textarea id="inspFindings" placeholder="Enter inspection findings..."></textarea>
+    
+    <label>Recommendation</label>
+    <select id="inspStatus">
+      <option>Pass</option>
+      <option>Pass with Notes</option>
+      <option>Fail - Needs Repair</option>
+    </select>
+    
+    <button onclick="saveInspection('${key}', '${g}', '${t}', ${i})">💾 Save Inspection</button>
+  </div>`;
+
+  // Display Inspection History
+  if(inspectionDB[key] && inspectionDB[key].length > 0){
+    html += `<div class="section"><h4>Inspection History</h4>
+    <table><tr><th>Date</th><th>Inspector</th><th>Type</th><th>Findings</th><th>Status</th></tr>`;
+    inspectionDB[key].forEach(insp => {
+      html += `<tr>
+        <td>${insp.date}</td>
+        <td>${insp.inspector}</td>
+        <td>${insp.type}</td>
+        <td>${insp.findings}</td>
+        <td>${insp.status}</td>
+      </tr>`;
+    });
+    html += `</table></div>`;
+  }
+
+  html += `<button onclick="printInspectionPDF('${key}', '${g}', '${t}', ${i})">🖨 Print Inspection Report</button>`;
+  html += `<button onclick="openInspType('${g}','${t}')">⬅ Back</button>`;
+  
+  content.innerHTML = html;
+}
+
+function saveInspection(key, g, t, i){
+  let inspector = document.getElementById("inspectorName").value.trim();
+  let type = document.getElementById("inspType").value;
+  let findings = document.getElementById("inspFindings").value.trim();
+  let status = document.getElementById("inspStatus").value;
+  
+  if(!inspector || !findings){
+    alert("Please fill in all required fields!");
+    return;
+  }
+  
+  if(!inspectionDB[key]) inspectionDB[key] = [];
+  inspectionDB[key].push({
+    date: new Date().toLocaleString(),
+    inspector: inspector,
+    type: type,
+    findings: findings,
+    status: status
+  });
+  
+  alert("Inspection saved successfully ✔");
+  openInspCard(g, t, i);
+}
+
+function printInspectionPDF(key, g, t, i){
+  const { jsPDF } = window.jspdf;
+  let doc = new jsPDF();
+  let e = db.assets[g][t][i];
+  let inspections = inspectionDB[key] || [];
+
+  // ========== HEADER - UNIFIED DESIGN ========== //
+  doc.setFillColor(10, 31, 68);
+  doc.rect(0, 0, 210, 45, 'F');
+  
+  doc.setFillColor(6, 182, 212);
+  doc.rect(0, 0, 210, 3, 'F');
+  
+  // Logo
+  doc.setFillColor(255, 255, 255);
+  doc.circle(20, 22, 12, 'F');
+  doc.setFontSize(18);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text("✈", 16, 25);
+  
+  // Title
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.text("KING HUSSEIN INTERNATIONAL AIRPORT", 40, 18);
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.text("Electromechanical Maintenance Division", 40, 26);
+  doc.text("Inspection Report", 40, 32);
+  
+  doc.setFontSize(9);
+  doc.text(`Generated: ${new Date().toLocaleString('en-GB')}`, 200, 38, {align: "right"});
+  
+  doc.setFillColor(20, 184, 166);
+  doc.rect(0, 45, 210, 2, 'F');
+
+  // ========== ASSET INFO ========== //
+  let yPos = 55;
+  
+  doc.setFillColor(240, 249, 255);
+  doc.roundedRect(15, yPos, 180, 20, 3, 3, 'F');
+  doc.setDrawColor(6, 182, 212);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(15, yPos, 180, 20, 3, 3, 'S');
+  
+  doc.setFontSize(14);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text(`ASSET: ${e.core.code} - ${e.core.name}`, 20, yPos + 8);
+  
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Location: ${e.core.location} | Status: ${e.core.status}`, 20, yPos + 14);
+  
+  yPos += 28;
+
+  // ========== ASSET INFO TABLE ========== //
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(10, 31, 68);
+  doc.text("ASSET INFORMATION", 15, yPos);
+  doc.setDrawColor(6, 182, 212);
+  doc.setLineWidth(1);
+  doc.line(15, yPos + 2, 60, yPos + 2);
+  yPos += 5;
+
+  let assetData = Object.entries(e.core).map(([k,v]) => [k, v]);
+  doc.autoTable({
+    startY: yPos,
+    head: [["Property", "Value"]],
+    body: assetData,
+    theme: 'grid',
+    headStyles: {fillColor: [10, 31, 68], textColor: [255, 255, 255], fontSize: 10, fontStyle: 'bold'},
+    bodyStyles: {fontSize: 9},
+    alternateRowStyles: {fillColor: [248, 250, 252]},
+    columnStyles: {0: {fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 60}},
+    margin: {left: 15, right: 15}
+  });
+  yPos = doc.lastAutoTable.finalY + 10;
+
+  // ========== INSPECTIONS TABLE ========== //
+  if(inspections.length > 0) {
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(39, 174, 96);
+    doc.text("INSPECTION RECORDS", 15, yPos);
+    doc.setDrawColor(39, 174, 96);
+    doc.line(15, yPos + 2, 60, yPos + 2);
+    yPos += 5;
+    
+    let inspBody = inspections.map(insp => [
+      insp.date,
+      insp.inspector,
+      insp.type,
+      insp.findings.substring(0, 50) + (insp.findings.length > 50 ? '...' : ''),
+      insp.status
+    ]);
+    
+    doc.autoTable({
+      startY: yPos,
+      head: [["Date", "Inspector", "Type", "Findings", "Status"]],
+      body: inspBody,
+      theme: 'grid',
+      headStyles: {fillColor: [39, 174, 96], textColor: [255, 255, 255], fontSize: 9, fontStyle: 'bold'},
+      bodyStyles: {fontSize: 8},
+      alternateRowStyles: {fillColor: [209, 250, 229]},
+      margin: {left: 15, right: 15}
+    });
+  } else {
+    doc.setFontSize(11);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("helvetica", "italic");
+    doc.text("No inspection records available for this asset.", 15, yPos);
+  }
+
+  // ========== FOOTER ========== //
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(6, 182, 212);
+    doc.setLineWidth(0.5);
+    doc.line(15, 285, 195, 285);
+    
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("helvetica", "normal");
+    doc.text("King Hussein International Airport - Inspection Management System", 105, 290, {align: "center"});
+    doc.text(`Page ${i} of ${pageCount}`, 195, 290, {align: "right"});
+    doc.text(`Doc ID: INSP-${e.core.code}-${new Date().getTime()}`, 15, 290);
+  }
+
+  doc.save(`Inspection_${e.core.code}_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+/* ========== REPORTS MODULE ========== */
+/* ========== DASHBOARD MODULE ========== */
+function openDashboard(){
+  let totalAssets = 0;
+  let statusCount = {Running: 0, Standby: 0, Fault: 0};
+  
+  Object.keys(db.assets).forEach(g => {
+    Object.keys(db.assets[g]).forEach(t => {
+      totalAssets += db.assets[g][t].length;
+      db.assets[g][t].forEach(e => {
+        if(statusCount[e.core.status] !== undefined) {
+          statusCount[e.core.status]++;
+        } else {
+          statusCount[e.core.status] = 1;
+        }
+      });
+    });
+  });
+  
+  let html = `
+  <div class="section-header">
+    📊 System Dashboard
+  </div>
+  
+  <div class="stats-bar" style="margin-bottom:30px;">
+    <div class="stat-card">
+      <span class="stat-number">${totalAssets}</span>
+      <span class="stat-label">Total Assets</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number">${statusCount.Running || 0}</span>
+      <span class="stat-label">Running</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number">${statusCount.Standby || 0}</span>
+      <span class="stat-label">Standby</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number">${statusCount.Fault || 0}</span>
+      <span class="stat-label">Fault</span>
+    </div>
+  </div>
+  
+  <div class="section-header">Asset Distribution by Group</div>
+  <table style="margin-top:15px;">
+    <tr><th>Asset Group</th><th>Count</th><th>Percentage</th></tr>`;
+  
+  Object.keys(db.assets).forEach(g => {
+    let count = 0;
+    Object.keys(db.assets[g]).forEach(t => {
+      count += db.assets[g][t].length;
+    });
+    let percentage = ((count / totalAssets) * 100).toFixed(1);
+    html += `<tr>
+      <td><b>${g}</b></td>
+      <td>${count}</td>
+      <td>${percentage}%</td>
+    </tr>`;
+  });
+  
+  html += `</table>
+  
+  <div class="section-header" style="margin-top:30px;">System Status</div>
+  <div style="margin-top:15px; padding:20px; background:#f0fdf4; border-radius:10px; border:2px solid #86efac;">
+    <h3 style="margin:0 0 10px 0; color:#065f46;">✅ All Systems Operational</h3>
+    <p style="margin:0; color:#047857;">Last updated: ${new Date().toLocaleString()}</p>
+  </div>
+  
+  <button class="btn btn-secondary" onclick="closeOverlay()">⬅ Back</button>`;
+  
+  content.innerHTML = html;
+  overlay.classList.add('active');
+}
+
+/* ========== REPORTS MODULE ========== */
+function openReports(){
+  let html = `<h3>📄 Reports</h3>
+  <div class="section">
+    <h4>Generate System Report</h4>
+    <label>Report Type</label>
+    <select id="reportType">
+      <option>Full Asset Inventory</option>
+      <option>Maintenance Summary</option>
+      <option>Inspection Summary</option>
+      <option>Equipment Status Overview</option>
+    </select>
+    
+    <label>Asset Group (Optional)</label>
+    <select id="reportGroup">
+      <option value="">All Groups</option>`;
+  Object.keys(db.assets).forEach(g => html += `<option>${g}</option>`);
+  html += `</select>
+    
+    <button onclick="generateReport()">📊 Generate Report</button>
+  </div>`;
+  
+  content.innerHTML = html;
+  overlay.classList.add('active');
+}
+
+function generateReport(){
+  const reportType = document.getElementById("reportType").value;
+  const reportGroup = document.getElementById("reportGroup").value;
+  
+  const { jsPDF } = window.jspdf;
+  let doc = new jsPDF();
+  
+  // ========== HEADER - UNIFIED DESIGN ========== //
+  doc.setFillColor(10, 31, 68);
+  doc.rect(0, 0, 210, 45, 'F');
+  
+  doc.setFillColor(6, 182, 212);
+  doc.rect(0, 0, 210, 3, 'F');
+  
+  // Logo
+  doc.setFillColor(255, 255, 255);
+  doc.circle(20, 22, 12, 'F');
+  doc.setFontSize(18);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text("✈", 16, 25);
+  
+  // Title
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.text("KING HUSSEIN INTERNATIONAL AIRPORT", 40, 18);
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.text("Electromechanical Maintenance Division", 40, 26);
+  doc.text("System Report", 40, 32);
+  
+  doc.setFontSize(9);
+  doc.text(`Generated: ${new Date().toLocaleString('en-GB')}`, 200, 38, {align: "right"});
+  
+  doc.setFillColor(20, 184, 166);
+  doc.rect(0, 45, 210, 2, 'F');
+  
+  // ========== REPORT INFO ========== //
+  let yPos = 55;
+  
+  doc.setFillColor(240, 249, 255);
+  doc.roundedRect(15, yPos, 180, 18, 3, 3, 'F');
+  doc.setDrawColor(6, 182, 212);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(15, yPos, 180, 18, 3, 3, 'S');
+  
+  doc.setFontSize(13);
+  doc.setTextColor(10, 31, 68);
+  doc.setFont("helvetica", "bold");
+  doc.text(`REPORT TYPE: ${reportType}`, 20, yPos + 8);
+  
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  if(reportGroup) {
+    doc.text(`Group Filter: ${reportGroup}`, 20, yPos + 14);
+  } else {
+    doc.text(`Group Filter: All Groups`, 20, yPos + 14);
+  }
+  
+  yPos += 25;
+
+  let reportData = [];
+
+  if(reportType === "Full Asset Inventory"){
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(10, 31, 68);
+    doc.text("ASSET INVENTORY", 15, yPos);
+    doc.setDrawColor(6, 182, 212);
+    doc.setLineWidth(1);
+    doc.line(15, yPos + 2, 55, yPos + 2);
+    yPos += 5;
+    
+    let groups = reportGroup ? [reportGroup] : Object.keys(db.assets);
+    groups.forEach(g => {
+      Object.keys(db.assets[g]).forEach(t => {
+        db.assets[g][t].forEach(e => {
+          reportData.push([
+            e.core.code,
+            e.core.name,
+            e.core.location,
+            e.core.manufacturer,
+            e.core.model,
+            e.core.status
+          ]);
+        });
+      });
+    });
+    
+    doc.autoTable({
+      startY: yPos,
+      head: [["Code", "Name", "Location", "Manufacturer", "Model", "Status"]],
+      body: reportData,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [10, 31, 68],
+        textColor: [255, 255, 255],
+        fontSize: 9,
+        fontStyle: 'bold'
+      },
+      bodyStyles: {fontSize: 8},
+      alternateRowStyles: {fillColor: [248, 250, 252]},
+      margin: {left: 15, right: 15}
+    });
+    
+  } else if(reportType === "Equipment Status Overview"){
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(10, 31, 68);
+    doc.text("EQUIPMENT STATUS SUMMARY", 15, yPos);
+    doc.setDrawColor(20, 184, 166);
+    doc.setLineWidth(1);
+    doc.line(15, yPos + 2, 75, yPos + 2);
+    yPos += 5;
+    
+    let statusCount = {Running: 0, Standby: 0, Fault: 0, "Out of Service": 0};
+    let groups = reportGroup ? [reportGroup] : Object.keys(db.assets);
+    
+    groups.forEach(g => {
+      Object.keys(db.assets[g]).forEach(t => {
+        db.assets[g][t].forEach(e => {
+          if(statusCount[e.core.status] !== undefined) {
+            statusCount[e.core.status]++;
+          } else {
+            statusCount[e.core.status] = 1;
+          }
+        });
+      });
+    });
+    
+    reportData = Object.entries(statusCount).map(([status, count]) => {
+      let percentage = ((count / Object.values(statusCount).reduce((a,b)=>a+b, 0)) * 100).toFixed(1);
+      return [status, count, percentage + '%'];
+    });
+    
+    doc.autoTable({
+      startY: yPos,
+      head: [["Status", "Count", "Percentage"]],
+      body: reportData,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [20, 184, 166],
+        textColor: [255, 255, 255],
+        fontSize: 10,
+        fontStyle: 'bold'
+      },
+      bodyStyles: {fontSize: 10},
+      alternateRowStyles: {fillColor: [240, 253, 250]},
+      columnStyles: {
+        0: {fontStyle: 'bold', cellWidth: 60},
+        1: {halign: 'center', cellWidth: 40},
+        2: {halign: 'center', cellWidth: 40}
+      },
+      margin: {left: 15, right: 15}
+    });
+  }
+
+  // ========== FOOTER ========== //
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(6, 182, 212);
+    doc.setLineWidth(0.5);
+    doc.line(15, 285, 195, 285);
+    
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("helvetica", "normal");
+    doc.text("King Hussein International Airport - Reporting System", 105, 290, {align: "center"});
+    doc.text(`Page ${i} of ${pageCount}`, 195, 290, {align: "right"});
+    doc.text(`Doc ID: RPT-${new Date().getTime()}`, 15, 290);
+  }
+
+  doc.save(`Report_${reportType.replace(/ /g, '_')}_${new Date().toISOString().slice(0,10)}.pdf`);
+  alert("Report generated successfully! ✅");
+}
+
+/* ========== UTILITIES ========== */
+function closeOverlay(){
+  overlay.classList.remove("active");
+}
+
+function setParameter(value){
+  document.getElementById("paramValue").innerText = value;
+}
+
+/* ========== CALCULATOR FUNCTIONS ========== */
+let calcValue = '0';
+let calcOperator = '';
+let calcPrevious = '';
+
+function toggleCalculator() {
+  const calc = document.getElementById('calculator');
+  calc.classList.toggle('active');
+}
+
+function calcInput(value) {
+  const display = document.getElementById('calcDisplay');
+  
+  if(calcValue === '0' && value !== '.') {
+    calcValue = value;
+  } else {
+    calcValue += value;
+  }
+  
+  display.innerText = calcValue;
+}
+
+function clearCalc() {
+  calcValue = '0';
+  calcOperator = '';
+  calcPrevious = '';
+  document.getElementById('calcDisplay').innerText = '0';
+}
+
+function deleteCalc() {
+  if(calcValue.length > 1) {
+    calcValue = calcValue.slice(0, -1);
+  } else {
+    calcValue = '0';
+  }
+  document.getElementById('calcDisplay').innerText = calcValue;
+}
+
+function calculateResult() {
+  try {
+    const result = eval(calcValue);
+    calcValue = result.toString();
+    document.getElementById('calcDisplay').innerText = calcValue;
+  } catch(e) {
+    document.getElementById('calcDisplay').innerText = 'Error';
+    calcValue = '0';
+  }
+}
+
+// Make calculator draggable
+let isDragging = false;
+let currentX;
+let currentY;
+let initialX;
+let initialY;
+let xOffset = 0;
+let yOffset = 0;
+
+const calculator = document.getElementById("calculator");
+const calcHeader = document.getElementById("calcHeader");
+
+calcHeader.addEventListener("mousedown", dragStart);
+document.addEventListener("mousemove", drag);
+document.addEventListener("mouseup", dragEnd);
+
+function dragStart(e) {
+  initialX = e.clientX - xOffset;
+  initialY = e.clientY - yOffset;
+
+  if (e.target === calcHeader || calcHeader.contains(e.target)) {
+    isDragging = true;
+  }
+}
+
+function drag(e) {
+  if (isDragging) {
+    e.preventDefault();
+    
+    currentX = e.clientX - initialX;
+    currentY = e.clientY - initialY;
+
+    xOffset = currentX;
+    yOffset = currentY;
+
+    setTranslate(currentX, currentY, calculator);
+  }
+}
+
+function dragEnd(e) {
+  initialX = currentX;
+  initialY = currentY;
+  isDragging = false;
+}
+
+function setTranslate(xPos, yPos, el) {
+  el.style.transform = `translate(${xPos}px, ${yPos}px)`;
+}
+</script>
+
+</body>
+</html>
